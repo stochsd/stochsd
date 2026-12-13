@@ -1,3 +1,3 @@
 var stochsd = {
-	version: "2026.12.02"
+	version: "2027.01.01"
 };
