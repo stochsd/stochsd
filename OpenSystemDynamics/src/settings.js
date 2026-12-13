@@ -8,7 +8,5 @@ var Settings = {
 	// The font size under the primitives
 	primitiveFontSize: 13,
 	// Whatever to show debug
-	showDebug: false,
-	// limit how many steps a simulation may take
-	limitSimulationSteps: true    
+	showDebug: false
 };

@@ -1,4 +1,4 @@
-/** @typedef {"TimeUnit" | "DefinitionEditor" | "ConverterEditor"} PreferenceCategory */
+/** @typedef {"TimeUnit" | "DefinitionEditor" | "ConverterEditor" | "Simulation"} PreferenceCategory */
 
 /** @typedef {string | { on: string, off: string }} PreferenceImage - One image, or one image per checkbox state */
 
@@ -50,6 +50,13 @@ class Preferences {
 				on: "./graphics/showConverterPlotPreviewOn.png",
 				off: "./graphics/showConverterPlotPreviewOff.png"
 			}
+		},
+		"limitSimulationSteps": {
+			category: "Simulation",
+			default: true,
+			type: "boolean",
+			title: "Limit Simulation Steps",
+			description: "Limit simulations to at most 10<sup>5</sup> time steps."
 		}
 		// primitiveFontSize
 		// showArgumentHelper

@@ -218,7 +218,7 @@ class SimulationSettings extends jqDialog {
 		} else if (Number(this.step_field.val()) <= 0) {
 			this.warning_div.html(warningHtml(`Step must be &gt;0`, true));
 			return false;
-		} else if (Settings.limitSimulationSteps && Number(this.length_field.val()) / Number(this.step_field.val()) > 1e5) {
+		} else if (Preferences.get("limitSimulationSteps") && Number(this.length_field.val()) / Number(this.step_field.val()) > 1e5) {
 			let iterations = Math.ceil(Number(this.length_field.val()) / Number(this.step_field.val()));
 			let iters_str = format_number(iterations, { use_e_format_upper_limit: 1e5, precision: 3 });
 			this.warning_div.html(warningHtml(`
@@ -227,7 +227,7 @@ class SimulationSettings extends jqDialog {
 			`, true));
 			return false;
 
-		} else if (Settings.limitSimulationSteps && Number(this.length_field.val()) / Number(this.step_field.val()) > 1e4) {
+		} else if (Preferences.get("limitSimulationSteps") && Number(this.length_field.val()) / Number(this.step_field.val()) > 1e4) {
 			let iterations = Math.ceil(Number(this.length_field.val()) / Number(this.step_field.val()));
 			let iters_str = format_number(iterations, { use_e_format_upper_limit: 1e4, precision: 3 });
 			this.warning_div.html(noteHtml(`
