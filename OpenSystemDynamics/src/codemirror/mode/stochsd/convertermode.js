@@ -6,7 +6,7 @@ CodeMirror.defineSimpleMode("convertermode", {
   // The start state contains the rules that are intially used
   start: [
       // The regex matches the token, the token property contains the type
-      {regex:  /\d*(\.\d+)?(\t| )*(\t| )*,(\t| )*\d*(\.\d+)?/, token: "point"}, 
+      {regex:  /([+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?)?[\t ]*,[\t ]*([+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?)?/, token: "point"}, 
       // {regex: /^(\t| )*\d+(\.\d+)?(\t| )*(?=,)/, token: "x"}, 
       // {regex:  /(\t| )*\d+(\.\d+)?(\t| )*(?=;)/, token: "y"}, 
       // {regex:  /(\t| )*\d+(\.\d+)?(\t| )*$/, token: "y"}, 
