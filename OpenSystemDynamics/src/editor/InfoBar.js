@@ -32,7 +32,7 @@ class InfoBar {
 			$(this.infoDefinitionElement).find(".CodeMirror").removeClass("cm-comment")
 			let selected = selection[0];
 			let primitive = selected.primitive;
-			if (selected.is_ghost) {
+			if (selected.isGhost) {
 				primitive = findID(primitive.getAttribute("Source"));
 			}
 			let name = primitive.getAttribute("name");

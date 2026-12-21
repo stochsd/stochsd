@@ -99,7 +99,7 @@ class LinkVisual extends BaseConnection {
 			// only allow converter to have one ingoing link 
 			return linkedPrims.length < 1;
 		}
-		return okAttachTypes.includes(attachVisual.getType()) && attachVisual.is_ghost !== true;
+		return okAttachTypes.includes(attachVisual.getType()) && attachVisual.isGhost !== true;
 	}
 
 	setStartAttach(new_start_attach) {

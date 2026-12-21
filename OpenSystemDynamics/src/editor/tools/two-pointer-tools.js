@@ -413,7 +413,7 @@ class LinkTool extends TwoPointerTool {
 		/** @type {LinkVisual} */
 		const link = handle.getParent();
 		if (handle.getHandleType() === "start" || handle.getHandleType() === "end") {
-			attachHandle(handle, (attachTo) => !(handle.getHandleType() == "end" && attachTo.is_ghost));
+			attachHandle(handle, (attachTo) => !(handle.getHandleType() == "end" && attachTo.isGhost));
 			link.update();
 			if (link.getStartAttach() === null || link.getEndAttach() === null) {
 				// delete link is not attached at both ends 

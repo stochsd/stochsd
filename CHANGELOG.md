@@ -18,15 +18,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Support for pasting two columns from a spreadsheet application into ConverterDialog.
 - Keep only useful tool-buttons enabled.
 - Crash Recover Dialog on undo/redo crash.
-- Working copy-paste.
 - Group Preferences into Categories.
 - Flows from a stock automatically get a bend when needed, also when a stock is moved, and bends pulled back in line are removed.
+
+### Changed
+- Ghost does not have own color, it's just following original.
 
 ### Fixed
 - UI cleanup and style update for menu and tool-buttons.
 - Fix bug where you can't use names "alpha" and "omega".
 - Major code clean-up with claude.
 - Bump jquery version to 3.7.1, so devs can get accurate type help in vscode.
+- Working copy-paste.
 
 
 ## 2022.04.15

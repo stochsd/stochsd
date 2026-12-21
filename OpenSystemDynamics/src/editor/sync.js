@@ -95,7 +95,7 @@ function syncVisual(primitive) {
 	let primitiveType = primitive.value.nodeName;
 	if (primitiveType == "Ghost") {
 		const VisualClass = namedVisualFor(findID(primitive.getAttribute("Source")));
-		syncNamedVisual(primitive, VisualClass, { is_ghost: true });
+		syncNamedVisual(primitive, VisualClass, { isGhost: true });
 	} else if (namedVisualFor(primitive)) {
 		syncNamedVisual(primitive, namedVisualFor(primitive));
 	} else if (primitiveType in displayVisuals) {

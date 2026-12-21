@@ -143,7 +143,7 @@ class GhostTool extends OnePointCreateTool {
 			return "You must first select exactly one primitive to ghost"
 		}
 		const visual = selectedVisuals[0];
-		if (visual.is_ghost) {
+		if (visual.isGhost) {
 			return "You cannot ghost a ghost"
 		}
 		if (this.ghostable_primitives.indexOf(visual.type) == -1) {
