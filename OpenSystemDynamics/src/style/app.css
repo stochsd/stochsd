@@ -28,11 +28,23 @@ body>#overlay.hidden {
     width: 0;
 }
 
-@media print
-{
-    #topPanel
-    {
+@media print {
+    #topPanel {
         display: none !important;
+    }
+    /* Keep the diagram on one page. :has() leaves out the Print Equations window, which can need several pages */
+    html:has(#coverEverythingDiv),
+    body:has(> #coverEverythingDiv) {
+        height: 100%;
+        overflow: hidden;
+    }
+    body:has(> #coverEverythingDiv) > :not(#coverEverythingDiv) {
+        display: none !important;
+    }
+    body > #coverEverythingDiv {
+        width: 100%;
+        /* Slightly less than the page, so rounding can't cause an empty second page */
+        height: calc(100% - 2px);
     }
 }
 #coverEverythingDiv {
