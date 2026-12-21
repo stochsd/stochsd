@@ -81,19 +81,7 @@ class ConverterDialog extends jqDialog {
 		})
 		this.cmValueField.on("inputRead", (cm, event) => {
 			if (event.origin == "paste") {
-				let columnWidth = 1
-				/** @type {[string, string][]} */
-				const data = event.text.map(row => row.split("\t"))
-					.filter(row => {
-						const isValidRow = row.length === 2 && this.isValidCellValue(row[0]) && this.isValidCellValue(row[1])
-						if (isValidRow && columnWidth < row[0].length)
-							columnWidth = row[0].length
-						return isValidRow
-					});
-				if (data.length >= 1) {
-					cm.setValue(data.map(d => `${d[0]},`.padEnd(columnWidth+2, " ")+d[1]).join(";\n"))
-					this.updatePlot()
-				}
+				this.handlePaste(cm, event.text)
 			}
 		})
 		this.nameField = $(this.dialogContent).find(".name-field").get(0);
@@ -105,6 +93,52 @@ class ConverterDialog extends jqDialog {
 	}
 	isValidCellValue(strValue) {
 		return !(strValue.trim() === "" || isNaN(strValue))
+	}
+	/**
+	 * Replaces the definition with the pasted points, if any row has two numeric columns.
+	 * @param {CodeMirror.Editor} cm
+	 * @param {string[]} rows
+	 */
+	handlePaste(cm, rows) {
+		const { points, invalidRows } = this.parseSpreadsheetRows(rows)
+		if (points.length >= 1) {
+			const columnWidth = Math.max(...points.map(point => point[0].length))
+			cm.setValue(points.map(point => `${point[0]},`.padEnd(columnWidth+2, " ")+point[1]).join(";\n"))
+			this.updateValues(cm.getValue())
+			this.updatePlot()
+			if (invalidRows.length >= 1) {
+				const maxShown = 10
+				const shownRows = invalidRows.slice(0, maxShown).join(", ")
+				const moreText = invalidRows.length > maxShown ? ` and ${invalidRows.length - maxShown} more` : ""
+				xAlert(`Some pasted rows were skipped, since they are not two numeric columns.<br/><br/>Skipped rows: ${shownRows}${moreText}`)
+			}
+		}
+	}
+	/**
+	 * Parses rows copied from a spreadsheet program. Columns are always separated by tab,
+	 * but numbers are copied as displayed, so they can have decimal comma depending on language.
+	 * @param {string[]} rows
+	 * @returns {{points: [string, string][], invalidRows: number[]}} invalidRows are 1-based row numbers
+	 */
+	parseSpreadsheetRows(rows) {
+		const cellRows = rows.map(row => row.split("\t").map(cell => cell.trim()))
+		// A decimal point in any number means that comma is not the decimal separator, e.g. 1,000
+		const hasDecimalPoint = cellRows.flat().some(cell => cell.includes(".") && this.isValidCellValue(cell))
+		const decimalCommaRegex = /^[+-]?\d*,\d+([eE][+-]?\d+)?$/
+		const points = []
+		const invalidRows = []
+		cellRows.forEach((cells, index) => {
+			if (cells.every(cell => cell === "")) return
+			const values = cells.map(cell => !hasDecimalPoint && decimalCommaRegex.test(cell) ? cell.replace(",", ".") : cell)
+			if (values.length === 2 && values.every(value => this.isValidCellValue(value))) {
+				points.push(values)
+				return
+			}
+			// The first row is allowed to be a header
+			const isHeader = index === 0 && cells.every(cell => !/\d/.test(cell) || /^\p{L}/u.test(cell))
+			if (!isHeader) invalidRows.push(index + 1)
+		})
+		return { points, invalidRows }
 	}
 	open(id, defaultFocusSelector = null) {
 		if (jqDialog.blockingDialogOpen) {
