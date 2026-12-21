@@ -15,7 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Drag-and-drop functionality for SSD files.
 - Code highlighting using CodeMirror in ConverterDialog.
 - Converter plot preview in ConverterDialog.
-- Support for pasting two columns from a spreadsheet application into ConverterDialog.
+- Support for pasting two columns from a spreadsheet application into ConverterDialog, including numbers with decimal comma.
 - Keep only useful tool-buttons enabled.
 - Crash Recover Dialog on undo/redo crash.
 - Group Preferences into Categories.
