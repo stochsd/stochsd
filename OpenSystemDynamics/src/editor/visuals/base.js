@@ -1,5 +1,7 @@
 class BaseVisual {
-		/**
+	/** @type {boolean} */
+	isGhost
+	/**
 	 * @param {string} id 
 	 * @param {[number, number]} pos 
 	 */
@@ -25,6 +27,9 @@ class BaseVisual {
 
 	setColor(color) {
 		this.color = color;
+		if (this.isGhost) {
+			this.color = findID(this.primitive.getAttribute("Source")).getAttribute("Color")
+		}
 		for (let element of this.elements) {
 			if (element.getAttribute("class") == "element") {
 				element.setAttribute("stroke", this.color);
@@ -39,6 +44,13 @@ class BaseVisual {
 		this.primitive?.setAttribute("Color", this.color);
 		if (this.color) {
 			Visuals.displaysShowing(this.id).forEach(display => display.render());
+		}
+		// The icons are white while selected, and get their color back in unselect
+		if (!this.selected) {
+			this.icons?.setColor(this.color);
+		}
+		if (!this.isGhost) {
+			findGhostsOfID(this.id).forEach(ghostId => Visuals.getOnePointer(ghostId)?.setColor(this.color));
 		}
 	}
 
@@ -165,7 +177,7 @@ class BaseVisual {
 	}
 	nameDoubleClick() {
 
-		if (this.is_ghost) {
+		if (this.isGhost) {
 			errorPopUp("You must rename a ghost by renaming the original.");
 			return;
 		}
@@ -207,14 +219,15 @@ class OnePointer extends BaseVisual {
 		this.superClass = "OnePointer";
 		this.draggable = true; // Default value, change it afterwards if you want
 		this.pos = pos;
-		this.is_ghost = false; // Default value
+		/** @type {boolean} */
+		this.isGhost = false; // Default value
 		if (extras != false) {
 			do_global_log("has extras");
-			if ("is_ghost" in extras) {
-				this.is_ghost = extras["is_ghost"];
+			if ("isGhost" in extras) {
+				this.isGhost = extras["isGhost"];
 			}
 		}
-		do_global_log("is ghost " + this.is_ghost);
+		do_global_log("is ghost " + this.isGhost);
 
 		this.loadImage();
 
@@ -266,7 +279,7 @@ class OnePointer extends BaseVisual {
 				break;
 			}
 		}
-		if (this.is_ghost && this.icons) {
+		if (this.isGhost && this.icons) {
 			this.icons.set("ghost", "visible");
 		}
 		// Set name element
@@ -327,14 +340,14 @@ class OnePointer extends BaseVisual {
 	update() {
 		this.group.setAttribute("transform", "translate(" + this.pos[0] + "," + this.pos[1] + ")");
 
-		let prim = this.is_ghost ? findID(this.primitive.getAttribute("Source")) : this.primitive;
+		let prim = this.isGhost ? findID(this.primitive.getAttribute("Source")) : this.primitive;
 		if (this.icons && prim) {
 			const hasDefError = DefinitionError.has(prim);
 			this.icons.set("questionmark", hasDefError ? "visible" : "hidden");
 			this.icons.set("dice", (!hasDefError && hasRandomFunction(getValue(prim))) ? "visible" : "hidden");
 		}
 
-		if (!this.is_ghost) {
+		if (!this.isGhost) {
 			this.updateGhosts();
 		}
 	}

@@ -81,7 +81,7 @@ const visualDetails = `
 	const round = values => values.map(value => Math.round(value * 10) / 10);
 	return [...Visuals.all(), ...Visuals.handles()].map(visual => {
 		const parts = [visual.id, visual.constructor.name, visual.type, "color=" + visual.color];
-		if (visual.is_ghost) parts.push("ghost");
+		if (visual.isGhost) parts.push("ghost");
 		if (visual.name_element) parts.push("name=" + visual.name_element.textContent, "name_pos=" + visual.name_pos,
 			"name_at=" + ["x", "y", "text-anchor"].map(a => visual.name_element.getAttribute(a)).join(","));
 		if (visual instanceof TwoPointer) {

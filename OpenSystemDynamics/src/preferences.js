@@ -63,12 +63,12 @@ class Preferences {
 		// theme (classic/modern)
 	}
 	static setup() {
-		const prefs = Preferences.getAll()
+		const preferences = Preferences.getAll()
 		Object.entries(Preferences.template).forEach(([key, info]) => {
-			if (prefs[key] == undefined)
-				prefs[key] = info.default
+			if (preferences[key] == undefined)
+				preferences[key] = info.default
 		})
-		Preferences.store(prefs)
+		Preferences.store(preferences)
 	}
 	/**
 	 * @param {PreferenceKey} key

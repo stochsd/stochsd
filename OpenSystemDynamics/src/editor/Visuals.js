@@ -201,7 +201,10 @@ class Visuals {
 	/** @param {string} color */
 	static setSelectionColor(color) {
 		for (let visual of this.selected()) {
-			visual.setColor(color);
+			const original = visual.isGhost 
+				? this.get(visual.primitive.getAttribute("Source"))
+				: visual
+			original.setColor(color);
 		}
 	}
 
