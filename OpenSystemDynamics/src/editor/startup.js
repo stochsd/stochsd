@@ -40,14 +40,14 @@ function printDiagram() {
 	InfoBar.update();
 	ToolBox.updateButtons();
 	// Write filename and date into editor-footer 
-	let fileName = fileManager.fileName;
+	const fileName = fileManager.fileName;
 
-	let d = new Date();
-	let month = d.getMonth() + 1 < 10 ? `0${d.getMonth() + 1}` : d.getMonth() + 1;
-	let day = d.getDate() < 10 ? `0${d.getDate()}` : d.getDate();
-	let hours = d.getHours() < 10 ? `0${d.getHours()}` : d.getHours();
-	let minutes = d.getMinutes() < 10 ? `0${d.getMinutes()}` : `${d.getMinutes()}`;
-	let fullDate = `${d.getFullYear().toString()}-${month}-${day} ${hours}:${minutes} (yyyy-mm-dd hh:mm)`;
+	const d = new Date();
+	const month = d.getMonth() + 1 < 10 ? `0${d.getMonth() + 1}` : d.getMonth() + 1;
+	const day = d.getDate() < 10 ? `0${d.getDate()}` : d.getDate();
+	const hours = d.getHours() < 10 ? `0${d.getHours()}` : d.getHours();
+	const minutes = d.getMinutes() < 10 ? `0${d.getMinutes()}` : `${d.getMinutes()}`;
+	const fullDate = `${d.getFullYear().toString()}-${month}-${day} ${hours}:${minutes} (yyyy-mm-dd hh:mm)`;
 
 	$(".editor-footer").css("display", "block");
 	if (fileName.length > 0) {
