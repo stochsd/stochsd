@@ -51,6 +51,9 @@ class BaseVisual {
 		}
 		if (!this.isGhost) {
 			findGhostsOfID(this.id).forEach(ghostId => Visuals.getOnePointer(ghostId)?.setColor(this.color));
+			Visuals.onePointers()
+				.filter(visual => visual instanceof NumberboxVisual && visual.targetID == this.id)
+				.forEach(numberbox => numberbox.setColor());
 		}
 	}
 

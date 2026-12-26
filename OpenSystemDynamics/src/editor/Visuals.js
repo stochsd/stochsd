@@ -201,10 +201,14 @@ class Visuals {
 	/** @param {string} color */
 	static setSelectionColor(color) {
 		for (let visual of this.selected()) {
-			const original = visual.isGhost 
-				? this.get(visual.primitive.getAttribute("Source"))
-				: visual
-			original.setColor(color);
+			// Ghosts and numberboxes mirror the color of their original
+			let original = visual;
+			if (visual.isGhost) {
+				original = this.get(visual.primitive.getAttribute("Source"));
+			} else if (visual instanceof NumberboxVisual) {
+				original = this.get(visual.targetID);
+			}
+			original?.setColor(color);
 		}
 	}
 
