@@ -13,8 +13,13 @@ class ConverterDialog extends jqDialog {
 						</div>
 						<textarea class="value-field" style="width: 300px; height: 200px;"></textarea>
 						<p class="in-link" style="font-weight:bold; margin:5px 0px">Ingoing Link </p>
+						<div style="display: flex; padding-top: 0.5rem;">
+							<b>Note:</b>
+						</div>
+						<textarea class="note-field" style="width:290px; resize:none; field-sizing:content; min-height:2lh;" rows="2"></textarea>
+						
 					</div>
-					<div id="converter-plot-div" style="">
+					<div id="converter-plot-div" style="align-self: start; height: 400px;">
 						<!-- Add plot here with code -->
 					</div>
 				</div>
@@ -85,6 +90,7 @@ class ConverterDialog extends jqDialog {
 			}
 		})
 		this.nameField = $(this.dialogContent).find(".name-field").get(0);
+		this.noteField = $(this.dialogContent).find(".note-field").get(0);
 		$(this.nameField).keydown((event) => {
 			if (event.key == "Enter") {
 				this.applyChanges();
@@ -178,6 +184,7 @@ class ConverterDialog extends jqDialog {
 		$(this.nameField).val(oldNameBrackets);
 		$(this.nameField).css("color", color);
 		this.cmValueField.setValue(oldValue);
+		$(this.noteField).val(getNote(this.primitive) ?? "");
 
 		if (this.defaultFocusSelector) {
 			let valueFieldDom = $(this.dialogContent).find(this.defaultFocusSelector).get(0);
@@ -274,6 +281,12 @@ class ConverterDialog extends jqDialog {
 			// Handle value
 			let value = this.cmValueField.getValue();
 			setValue2(this.primitive, value);
+
+			// Handle note
+			const note = $(this.noteField).val();
+			if (note !== (getNote(this.primitive) ?? "")) {
+				setNote(this.primitive, note);
+			}
 
 			// handle name
 			let oldName = getName(this.primitive);
