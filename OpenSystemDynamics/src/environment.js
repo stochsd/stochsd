@@ -726,6 +726,19 @@ class NwFileManager extends BaseFileManager {
     this.fileExportInput.type = "file";
     this.fileExportInput.nwsaveas = "";
     this.fileExportInput.accept = ".csv";
+
+    // Fallback start folder when no file is open, fetched now since the dialogs must open without waiting
+    this.lastFolder = "";
+    this.getRecentFiles().then(recentFiles => {
+      if (recentFiles.length > 0) {
+        this.lastFolder = require("path").dirname(recentFiles[0]);
+      }
+    });
+  }
+  /** Lets the file dialog start in the folder of the current file, or else of the last opened or saved file */
+  setStartFolder(fileInput) {
+    const folder = this.fileName ? require("path").dirname(this.fileName) : this.lastFolder;
+    fileInput.setAttribute("nwworkingdir", folder);
   }
   exportFile(dataToSave, fileExtension, onSuccess) {
     if (onSuccess == undefined) {
@@ -738,6 +751,7 @@ class NwFileManager extends BaseFileManager {
     this.exportFileExtension = fileExtension;
     this.fileExportInput.accept = fileExtension;
     this.dataToExport = dataToSave;
+    this.setStartFolder(this.fileExportInput);
     this.fileExportInput.click();
   }
   hasSaveAs() {
@@ -774,6 +788,7 @@ class NwFileManager extends BaseFileManager {
       recentFiles.splice(limit - 1);
     }
     recentFiles.unshift(filePath);
+    this.lastFolder = require("path").dirname(filePath);
     await this.setRecentFiles(recentFiles);
   }
   async removeFromRecent(filePath) {
@@ -861,6 +876,7 @@ class NwFileManager extends BaseFileManager {
   async loadModel() {
     do_global_log("NW: load model");
     this.modelLoaderInput.value = "";
+    this.setStartFolder(this.modelLoaderInput);
     this.modelLoaderInput.click();
 
     // The following line seems to cause a flicky bug
