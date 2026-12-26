@@ -141,10 +141,11 @@ class TimePlotVisual extends PlotVisual {
 		}
 		$(this.chartDiv).empty();
 
-		let axisLimits = JSON.parse(this.primitive.getAttribute("AxisLimits"));
-		let min = Number(axisLimits.timeaxis.auto ? getTimeStart() : axisLimits.timeaxis.min);
-		let max = Number(axisLimits.timeaxis.auto ? getTimeStart() + getTimeLength() : axisLimits.timeaxis.max);
-		let tickList = this.getTicks(min, max);
+		const axisLimits = JSON.parse(this.primitive.getAttribute("AxisLimits"));
+		const min = Number(axisLimits.timeaxis.auto ? getTimeStart() : axisLimits.timeaxis.min);
+		const max = Number(axisLimits.timeaxis.auto ? getTimeStart() + getTimeLength() : axisLimits.timeaxis.max);
+		const tickList = this.getTicks(min, max);
+		const timeUnit = getTimeUnits()
 
 		$.jqplot.config.enablePlugins = true;
 		this.plot = $.jqplot(this.chartId, this.serieArray, {
@@ -157,7 +158,7 @@ class TimePlotVisual extends PlotVisual {
 			axes: {
 				xaxis: {
 					labelRenderer: $.jqplot.CanvasAxisLabelRenderer,
-					label: "Time",
+					label: `Time${timeUnit ? " - " + timeUnit : ""}`,
 					min: min,
 					max: max,
 					ticks: tickList

@@ -318,10 +318,11 @@ class ComparePlotVisual extends PlotVisual {
 			return;
 		}
 		$(this.chartDiv).empty();
-		let axisLimits = JSON.parse(this.primitive.getAttribute("AxisLimits"));
-		let min = Number(axisLimits.timeaxis.auto ? getTimeStart() : axisLimits.timeaxis.min);
-		let max = Number(axisLimits.timeaxis.auto ? getTimeStart() + getTimeLength() : axisLimits.timeaxis.max);
-		let tickList = this.getTicks(min, max);
+		const axisLimits = JSON.parse(this.primitive.getAttribute("AxisLimits"));
+		const min = Number(axisLimits.timeaxis.auto ? getTimeStart() : axisLimits.timeaxis.min);
+		const max = Number(axisLimits.timeaxis.auto ? getTimeStart() + getTimeLength() : axisLimits.timeaxis.max);
+		const tickList = this.getTicks(min, max);
+		const timeUnit = getTimeUnits()
 
 		this.plot = $.jqplot(this.chartId, this.serieArray, {
 			title: this.primitive.getAttribute("TitleLabel"),
@@ -332,7 +333,7 @@ class ComparePlotVisual extends PlotVisual {
 			},
 			axes: {
 				xaxis: {
-					label: "Time",
+					label: `Time${timeUnit ? " - " + timeUnit : ""}`,
 					labelRenderer: $.jqplot.CanvasAxisLabelRenderer,
 					min: min,
 					max: max,
