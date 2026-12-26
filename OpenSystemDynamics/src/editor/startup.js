@@ -233,7 +233,7 @@ $(window).on("load", function () {
 		black: "black",
 		grey: "silver",
 		red: "red",
-		deeppink: "deeppink",
+		pink: "hotpink",
 		brown: "brown",
 		orange: "orange",
 		gold: "gold",
