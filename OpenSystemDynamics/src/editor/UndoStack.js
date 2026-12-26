@@ -37,7 +37,7 @@ class UndoStack {
 		this.undoStates = [];
 		this.undoIndex = -1;
 		this.currentState = "";
-		this.undoLimit = 10;
+		this.undoLimit = 16;
 
 		// Tells if the last state is saved to file
 		// This is used for determining if the program should ask about saving
