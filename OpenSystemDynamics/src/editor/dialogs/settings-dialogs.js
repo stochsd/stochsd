@@ -151,10 +151,10 @@ class SimulationSettings extends jqDialog {
 		this.setTitle("Simulation Settings");
 	}
 	beforeShow() {
-		let start = getTimeStart();
-		let length = getTimeLength();
-		let step = getTimeStep();
-		let timeUnit = getTimeUnits();
+		const start = getTimeStart();
+		const end = SimulationSettings.roundTime(start + getTimeLength());
+		const step = getTimeStep();
+		const timeUnit = getTimeUnits();
 		this.setHtml(`
 		<table class="modern-table zebra">
 		<tr>
@@ -164,9 +164,9 @@ class SimulationSettings extends jqDialog {
 				&nbsp ${timeUnit} &nbsp
 			</td>
 		</tr><tr>
-			<td>Length</td>
+			<td>End Time</td>
 			<td style="padding:1px;">
-				<input class="input-length enter-apply" name="length" style="width:100px;" value="${length}" type="number">
+				<input class="input-end enter-apply" name="end" style="width:100px;" value="${end}" type="number">
 				&nbsp ${timeUnit} &nbsp
 			</td>
 		</tr><tr>
@@ -189,49 +189,59 @@ class SimulationSettings extends jqDialog {
 		this.bindEnterApplyEvents();
 
 		this.start_field = $(this.dialogContent).find(".input-start");
-		this.length_field = $(this.dialogContent).find(".input-length");
+		this.end_field = $(this.dialogContent).find(".input-end");
 		this.step_field = $(this.dialogContent).find(".input-step");
 		this.warning_div = $(this.dialogContent).find(".simulation-settings-warning");
 		this.method_select = $(this.dialogContent).find(".input-method");
 
 		this.start_field.keyup(() => this.checkValidTimeSettings());
-		this.length_field.keyup(() => this.checkValidTimeSettings());
+		this.end_field.keyup(() => this.checkValidTimeSettings());
 		this.step_field.keyup(() => this.checkValidTimeSettings());
 		this.method_select.change(() => this.checkValidTimeSettings());
 
 		this.checkValidTimeSettings();
 	}
 
+	/** Removes floating point noise, e.g. 0.1 + 0.2 gives 0.3 and not 0.30000000000000004 */
+	static roundTime(time) {
+		return Number(time.toPrecision(12));
+	}
+
+	/** End Time minus Start Time, which is what the model stores as TimeLength */
+	getLength() {
+		return SimulationSettings.roundTime(Number(this.end_field.val()) - Number(this.start_field.val()));
+	}
+
 	checkValidTimeSettings() {
 		if (isNaN(this.start_field.val()) || this.start_field.val().trim() === "") {
 			this.warning_div.html(warningHtml(`Start <b>${this.start_field.val()}</b> is not a decimal number.`, true));
 			return false;
-		} else if (isNaN(this.length_field.val()) || this.length_field.val().trim() === "") {
-			this.warning_div.html(warningHtml(`Length <b>${this.length_field.val()}</b> is not a decimal number.`, true));
+		} else if (isNaN(this.end_field.val()) || this.end_field.val().trim() === "") {
+			this.warning_div.html(warningHtml(`End Time <b>${this.end_field.val()}</b> is not a decimal number.`, true));
 			return false;
 		} else if (isNaN(this.step_field.val()) || this.step_field.val().trim() === "") {
 			this.warning_div.html(warningHtml(`Step <b>${this.step_field.val()}</b> is not a decimal number.`, true));
 			return false;
-		} else if (Number(this.length_field.val()) <= 0) {
-			this.warning_div.html(warningHtml(`Length must be &gt;0`, true));
+		} else if (this.getLength() <= 0) {
+			this.warning_div.html(warningHtml(`End Time must be greater than Start Time`, true));
 			return false;
 		} else if (Number(this.step_field.val()) <= 0) {
 			this.warning_div.html(warningHtml(`Step must be &gt;0`, true));
 			return false;
-		} else if (Preferences.get("limitSimulationSteps") && Number(this.length_field.val()) / Number(this.step_field.val()) > 1e5) {
-			let iterations = Math.ceil(Number(this.length_field.val()) / Number(this.step_field.val()));
+		} else if (Preferences.get("limitSimulationSteps") && this.getLength() / Number(this.step_field.val()) > 1e5) {
+			let iterations = Math.ceil(this.getLength() / Number(this.step_field.val()));
 			let iters_str = format_number(iterations, { use_e_format_upper_limit: 1e5, precision: 3 });
 			this.warning_div.html(warningHtml(`
-				This Length requires ${iters_str} time steps. <br/>
+				This simulation requires ${iters_str} time steps. <br/>
 				The limit is 10<sup>5</sup> time steps per simulation.
 			`, true));
 			return false;
 
-		} else if (Preferences.get("limitSimulationSteps") && Number(this.length_field.val()) / Number(this.step_field.val()) > 1e4) {
-			let iterations = Math.ceil(Number(this.length_field.val()) / Number(this.step_field.val()));
+		} else if (Preferences.get("limitSimulationSteps") && this.getLength() / Number(this.step_field.val()) > 1e4) {
+			let iterations = Math.ceil(this.getLength() / Number(this.step_field.val()));
 			let iters_str = format_number(iterations, { use_e_format_upper_limit: 1e4, precision: 3 });
 			this.warning_div.html(noteHtml(`
-				This Length requires ${iters_str} time steps. <br/>
+				This simulation requires ${iters_str} time steps. <br/>
 				More than 10<sup>4</sup> time steps per simulation <br/>
 				may significantly slow down the simulation.`
 			));
@@ -253,7 +263,7 @@ class SimulationSettings extends jqDialog {
 		let validSettings = this.checkValidTimeSettings();
 		if (validSettings) {
 			setTimeStart(this.start_field.val());
-			setTimeLength(this.length_field.val());
+			setTimeLength(this.getLength());
 			setTimeStep(this.step_field.val());
 			let method = $(".input-method :selected").val();
 			setAlgorithm(method);
