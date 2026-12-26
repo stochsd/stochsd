@@ -181,9 +181,8 @@ class NumberboxVisual extends OnePointer {
 		this.name_element.innerHTML = output;
 		this.setSelectionSizeToText();
 
-		// update color in case hide frame changes 
-		this.setColor(this.color);
-
+		// update color in case hide frame or target changes
+		this.setColor();
 	}
 	get targetID() {
 		return this.primitive.getAttribute("Target");
@@ -204,12 +203,16 @@ class NumberboxVisual extends OnePointer {
 			SVG.text(0, 0, "", "name_element", { "alignment-baseline": "middle", "style": "font-size: 16px", "fill": this.color }),
 		];
 	}
-	setColor(color) {
+	// The numberbox has no color of its own, it always mirrors the color of its target
+	setColor() {
+		const color = findID(this.targetID)?.getAttribute("Color") ?? defaultStroke;
 		super.setColor(color);
 		if (this.selected) {
 			this.name_element.setAttribute("fill", "white");
 		}
-		let frameColor = this.primitive.getAttribute("HideFrame") === "true" ? "transparent" : color;
+		const frameColor = this.primitive.getAttribute("HideFrame") === "true" 
+			? "transparent" 
+			: color;
 		this.element.setAttribute("stroke", frameColor);
 	}
 	select() {

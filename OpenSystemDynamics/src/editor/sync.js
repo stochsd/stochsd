@@ -104,7 +104,6 @@ function syncVisual(primitive) {
 		syncShape(primitive, ...shapeVisuals[primitiveType]);
 	} else if (primitiveType == "Numberbox") {
 		let visual = new NumberboxVisual(primitive.id, getCenterPosition(primitive));
-		visual.setColor(primitive.getAttribute("Color"));
 		visual.render();
 	} else if (primitiveType == "Flow") {
 		syncFlow(primitive);
