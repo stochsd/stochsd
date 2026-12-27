@@ -506,6 +506,7 @@ export const scenarios = [
 				return {
 					points: flow.getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
 					attached: [flow.getStartAttach()?.id ?? null, flow.getEndAttach()?.id ?? null],
+					valveIndex: flow.valveIndex,
 				};
 			`);
 			const steps = {};

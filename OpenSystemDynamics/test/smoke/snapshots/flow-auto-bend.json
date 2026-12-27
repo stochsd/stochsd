@@ -46,8 +46,8 @@
   "endDraggedBack": {
     "anchors": [
       "50.startHandle:200,419",
-      "50.bend0:200,439",
-      "50.bend1:300,439",
+      "50.bend0:200,449",
+      "50.bend1:300,449",
       "50.endHandle:300,405"
     ],
     "attached": [

@@ -133,7 +133,7 @@ class FlowVisual extends BaseConnection {
 	moveWithStock(handle, position, stockCenter) {
 		const route = this.#manualBendCount() === 0 ? this.#routeBetweenAttachedStocks() : null;
 		if (route) {
-			this.#setRoute(route);
+			this.#setRoute(route, true);
 		} else if (!this.#rerouteFromOtherStock(handle, stockCenter)) {
 			this.dragHandleTo(handle, position);
 		}
@@ -156,10 +156,26 @@ class FlowVisual extends BaseConnection {
 	}
 
 	/** @param {Point[]} route */
-	#setRoute(route) {
+	/**
+	 * @param {Point[]} route
+	 * @param {boolean} [keepValve] - keep the valve on its segment, if the route has as many segments as before.
+	 * Otherwise the valve goes on the longest segment, rather than e.g. a short one before a bend.
+	 */
+	#setRoute(route, keepValve = false) {
+		const segmentCountBefore = this.path.points.length - 1;
 		this.path = new OrthogonalPath(route);
 		this.#manualBends = 0;
 		this.#syncHandles();
+		if (!keepValve || route.length - 1 !== segmentCountBefore) {
+			this.#placeValveOnLongestSegment();
+		}
+	}
+
+	#placeValveOnLongestSegment() {
+		const points = this.path.points;
+		const lengths = points.slice(1).map((point, i) => distance(points[i], point));
+		this.valveIndex = lengths.indexOf(Math.max(...lengths));
+		this.primitive.setAttribute("ValveIndex", this.valveIndex);
 	}
 
 	/**
