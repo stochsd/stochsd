@@ -143,12 +143,11 @@ class FlowTool extends TwoPointerTool {
 				/** @type {FlowVisual} */
 				const parent = child.getParent();
 				if (parent.getType() === "flow" && child.getHandleType() === "end") {
-					let prevHandlePos = parent.getPreviousHandle(child.id).getPos();
-					if (distance(prevHandlePos, [x, y]) < 10) {
+					if (distance(parent.lastBendPos(), [x, y]) < 10) {
 						if (parent.handles.length > 2) {
 							// remove last middle anchor
 							parent.removeLastBend();
-							parent.dragEndTo(child, child.getPos());
+							parent.dragEndTo(child, [x, y]);
 							parent.update();
 						}
 					} else {

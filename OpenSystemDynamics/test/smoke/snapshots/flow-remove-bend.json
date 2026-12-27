@@ -7,8 +7,8 @@
   ],
   "afterRemovingBend": [
     "46.startHandle:225,200",
-    "46.bend0:420,200",
-    "46.endHandle:420,300"
+    "46.bend0:350,200",
+    "46.endHandle:350,302"
   ],
   "anchorVisualsLeft": [
     "46.bend0",
@@ -18,8 +18,9 @@
   "anchorElementsLeft": 3,
   "final": [
     "46.startHandle:225,200",
-    "46.bend0:480,200",
-    "46.endHandle:480,381"
+    "46.bend0:350,200",
+    "46.bend1:350,400",
+    "46.endHandle:475,400"
   ],
   "errors": []
 }

@@ -108,14 +108,16 @@
   "manualBend": {
     "points": [
       "100,119",
-      "100,350",
+      "100,200",
+      "288,200",
+      "288,350",
       "475,350"
     ],
     "attached": [
       "44",
       "45"
     ],
-    "valveIndex": 0
+    "valveIndex": 1
   },
   "stockMovedBackAfterReload": [
     {
@@ -173,14 +175,18 @@
     {
       "points": [
         "100,119",
-        "100,250",
+        "100,200",
+        "287,200",
+        "287,350",
+        "331,350",
+        "331,250",
         "375,250"
       ],
       "attached": [
         "44",
         "45"
       ],
-      "valveIndex": 0
+      "valveIndex": 1
     }
   ],
   "leftThroughTop": {

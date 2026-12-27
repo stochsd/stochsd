@@ -132,6 +132,10 @@ class OrthogonalPath {
     /** @type {Record<Side, Point>} */
     static #outward = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
     static #bendCost = 40;
+    /** How far off a straight line a point may be, and still be reached straight */
+    static #pointSnap = 8;
+    /** How close to a corner of a rect a route may leave or enter it, so the arrow head stays within the side */
+    static #cornerInset = 7;
 
     /**
      * The side of rect whose triangle, between the rect's diagonals, holds point.
@@ -167,6 +171,26 @@ class OrthogonalPath {
     }
 
     /**
+     * The point on side of rect nearest to point, at least #cornerInset from the corners, rounded to whole pixels.
+     * It is the middle of the side if that is less than snap away.
+     * @param {Rect} rect
+     * @param {Side} side
+     * @param {Point} point
+     * @param {number} [snap]
+     * @returns {Point}
+     */
+    static pointOnSide(rect, side, point, snap = 0) {
+        const middle = this.#sideCenter(rect, side);
+        const across = /** @type {0 | 1} */ (this.#outward[side][0] === 0 ? 0 : 1);
+        const [low, high] = this.#sideRange(rect, across);
+        const along = Math.round(Math.min(high, Math.max(low, point[across])));
+        /** @type {Point} */
+        const result = [...middle];
+        result[across] = Math.abs(along - middle[across]) < snap ? middle[across] : along;
+        return result;
+    }
+
+    /**
      * The side a path leaves through, when its first segment travels in direction [dx, dy].
      * @param {Point} direction
      * @returns {Side}
@@ -191,19 +215,28 @@ class OrthogonalPath {
     }
 
     /**
-     * The cheapest route from fromSide of from, to one of toSides of to. It is straight when the sides face each other,
-     * and otherwise leaves and enters at the middle of the sides and bends margin away from the rects.
-     * @param {Rect} from
-     * @param {Side} fromSide
-     * @param {Rect} to - may be a point, a rect without size
+     * The cheapest route from one of fromSides of from, to one of toSides of to. It is straight when the sides face
+     * each other, and otherwise leaves and enters at the middle of the sides, or at fromAt and toAt, and bends margin
+     * away from the rects.
+     * @param {Rect} from - may be a point, a rect without size
+     * @param {Side[]} fromSides
+     * @param {Rect} to - may be a point
      * @param {Side[]} toSides
      * @param {number} margin
+     * @param {object} [options]
+     * @param {Rect[]} [options.obstacles] - other rects to keep margin away from
+     * @param {Point} [options.fromAt] - where on its border to leave from, if it is on the side the route leaves through
+     * @param {Point} [options.toAt] - where on its border to enter to, if it is on the side the route enters through
      * @returns {Point[] | null} null if there is no route, e.g. when the rects overlap
      */
-    static route(from, fromSide, to, toSides, margin) {
-        const routes = toSides
-            .map(toSide => this.#straightRoute(from, fromSide, to, toSide) ?? this.#gridRoute(from, fromSide, to, toSide, margin))
-            .filter(route => route !== null);
+    static route(from, fromSides, to, toSides, margin, { obstacles = [], fromAt, toAt } = {}) {
+        const routes = fromSides.flatMap(fromSide => toSides.map(toSide => {
+            const start = this.#sidePoint(from, fromSide, fromAt) ?? this.#sideCenter(from, fromSide);
+            const givenEnd = this.#sidePoint(to, toSide, toAt);
+            const end = givenEnd ?? this.#sideCenter(to, toSide);
+            return this.#straightRoute(from, fromSide, start, to, toSide, end, givenEnd !== null, obstacles)
+                ?? this.#gridRoute(from, fromSide, start, to, toSide, end, margin, obstacles);
+        })).filter(route => route !== null);
         const cost = (/** @type {Point[]} */ route) => this.#length(route) + this.#bendCost * (route.length - 2);
         routes.sort((a, b) => cost(a) - cost(b));
         return routes[0] ?? null;
@@ -216,6 +249,43 @@ class OrthogonalPath {
      */
     static #range(rect, dim) {
         return dim === 0 ? [rect.minX, rect.maxX] : [rect.minY, rect.maxY];
+    }
+
+    /**
+     * The range in dim of where a route may leave or enter rect, #cornerInset in from its corners.
+     * @param {Rect} rect
+     * @param {0 | 1} dim
+     * @returns {[number, number]}
+     */
+    static #sideRange(rect, dim) {
+        const [low, high] = this.#range(rect, dim);
+        const inset = Math.min(this.#cornerInset, (high - low) / 2);
+        return [low + inset, high - inset];
+    }
+
+    /**
+     * Where a route leaves or enters rect through side, if at is on that side.
+     * @param {Rect} rect
+     * @param {Side} side
+     * @param {Point} [at]
+     * @returns {Point | null}
+     */
+    static #sidePoint(rect, side, at) {
+        const middle = this.#sideCenter(rect, side);
+        if (!at) {
+            return null;
+        }
+        const across = /** @type {0 | 1} */ (this.#outward[side][0] === 0 ? 0 : 1);
+        const along = 1 - across;
+        const [low, high] = this.#sideRange(rect, across);
+        const isOnSide = Math.abs(at[along] - middle[along]) <= 1 && low <= at[across] && at[across] <= high;
+        if (!isOnSide) {
+            return null;
+        }
+        /** @type {Point} */
+        const point = [...middle];
+        point[across] = at[across];
+        return point;
     }
 
     /**
@@ -234,49 +304,60 @@ class OrthogonalPath {
     }
 
     /**
-     * A straight route, if the sides face each other and overlap. It goes through the middle of the side of to
-     * if it can, else the middle of the side of from, else the middle of the overlap.
-     * @param {Rect} from @param {Side} fromSide @param {Rect} to @param {Side} toSide
+     * A straight route, if the sides face each other and overlap. It goes through end if it can, else start,
+     * else the middle of the overlap. The start may slide along its side, but a pinned end at most #pointSnap.
+     * A point to counts as overlapping when it is at most #pointSnap off, so the route may end beside it.
+     * @param {Rect} from @param {Side} fromSide @param {Point} start
+     * @param {Rect} to @param {Side} toSide @param {Point} end @param {boolean} isEndPinned
+     * @param {Rect[]} obstacles
      * @returns {Point[] | null}
      */
-    static #straightRoute(from, fromSide, to, toSide) {
+    static #straightRoute(from, fromSide, start, to, toSide, end, isEndPinned, obstacles) {
         const [dx, dy] = this.#outward[fromSide];
         const [toDx, toDy] = this.#outward[toSide];
         if (dx !== -toDx || dy !== -toDy) {
             return null;
         }
         const along = dx !== 0 ? 0 : 1;
-        const across = 1 - along;
+        const across = /** @type {0 | 1} */ (1 - along);
         const sign = dx + dy;
-        const fromEdge = this.#sideCenter(from, fromSide)[along];
-        const toEdge = this.#sideCenter(to, toSide)[along];
+        const fromEdge = start[along];
+        const toEdge = end[along];
         if ((toEdge - fromEdge) * sign <= 0) {
             return null;
         }
-        const [fromLow, fromHigh] = this.#range(from, across);
-        const [toLow, toHigh] = this.#range(to, across);
-        const low = Math.max(fromLow, toLow);
-        const high = Math.min(fromHigh, toHigh);
+        const [fromLow, fromHigh] = this.#sideRange(from, across);
+        const [toLow, toHigh] = this.#sideRange(to, across);
+        const snap = toLow === toHigh ? this.#pointSnap : 0;
+        const low = Math.max(fromLow, toLow - snap);
+        const high = Math.min(fromHigh, toHigh + snap);
         if (low > high) {
             return null;
         }
-        const middles = [(toLow + toHigh) / 2, (fromLow + fromHigh) / 2];
-        const crossing = middles.find(middle => low <= middle && middle <= high) ?? (low + high) / 2;
+        const isInOverlap = (/** @type {number} */ a) => low <= a && a <= high;
+        let crossing = [end[across], start[across]].find(isInOverlap) ?? Math.round((low + high) / 2);
+        if (isEndPinned && !isInOverlap(end[across])) {
+            crossing = Math.min(high, Math.max(low, end[across]));
+            if (Math.abs(crossing - end[across]) > this.#pointSnap) {
+                return null;
+            }
+        }
         /** @type {(a: number) => Point} */
         const point = a => along === 0 ? [a, crossing] : [crossing, a];
-        return [point(fromEdge), point(toEdge)];
+        const route = [point(fromEdge), point(toEdge)];
+        return obstacles.some(rect => this.#crosses(rect, route[0], route[1], 0)) ? null : route;
     }
 
     /**
-     * Searches the cheapest route along a grid of lines through the side middles, margin outside the rects
+     * Searches the cheapest route along a grid of lines through start and end, margin outside the rects
      * and halfway between them. Segments keep margin away from the rects, except the first and the last,
      * which go straight out of from and into to.
-     * @param {Rect} from @param {Side} fromSide @param {Rect} to @param {Side} toSide @param {number} margin
+     * @param {Rect} from @param {Side} fromSide @param {Point} start
+     * @param {Rect} to @param {Side} toSide @param {Point} end @param {number} margin
+     * @param {Rect[]} obstacles - kept margin away from, but for the first and last stretch, which only may not cross them
      * @returns {Point[] | null}
      */
-    static #gridRoute(from, fromSide, to, toSide, margin) {
-        const start = this.#sideCenter(from, fromSide);
-        const end = this.#sideCenter(to, toSide);
+    static #gridRoute(from, fromSide, start, to, toSide, end, margin, obstacles) {
         /** @type {Point[]} */
         const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
         const [outX, outY] = this.#outward[fromSide];
@@ -288,7 +369,10 @@ class OrthogonalPath {
         const gridLines = (/** @type {0 | 1} */ dim) => {
             const [fromLow, fromHigh] = this.#range(from, dim);
             const [toLow, toHigh] = this.#range(to, dim);
-            const hugging = [fromLow - margin, fromHigh + margin, toLow - margin, toHigh + margin];
+            const hugging = [from, to, ...obstacles].flatMap(rect => {
+                const [low, high] = this.#range(rect, dim);
+                return [low - margin, high + margin];
+            });
             const lines = [start[dim], end[dim], ...hugging];
             if (fromHigh < toLow) lines.push((fromHigh + toLow) / 2);
             if (toHigh < fromLow) lines.push((toHigh + fromLow) / 2);
@@ -299,10 +383,7 @@ class OrthogonalPath {
         const endIndex = [grid[0].lines.indexOf(end[0]), grid[1].lines.indexOf(end[1])];
         const pointAt = (/** @type {number[]} */ [i, j]) => /** @type {Point} */([grid[0].lines[i], grid[1].lines[j]]);
 
-        /** @type {(rect: Rect, p: Point, q: Point, clearance: number) => boolean} */
-        const crosses = (rect, [x0, y0], [x1, y1], clearance) =>
-            Math.max(x0, x1) > rect.minX - clearance && Math.min(x0, x1) < rect.maxX + clearance &&
-            Math.max(y0, y1) > rect.minY - clearance && Math.min(y0, y1) < rect.maxY + clearance;
+        const crosses = this.#crosses;
 
         /** @typedef {{ index: number[], direction: number, cost: number, previous: Node | null, isFirstStretch: boolean }} Node */
         /** @type {Node[]} */
@@ -336,7 +417,9 @@ class OrthogonalPath {
                 const isLastStretch = direction === endDirection && isOnEndLine && isTowardsEnd;
                 const fromBlocked = isFirstStretch ? false : crosses(from, p, q, isLastStretch ? 0 : margin);
                 const toBlocked = isLastStretch ? false : crosses(to, p, q, margin);
-                if (fromBlocked || toBlocked) return;
+                const obstacleClearance = isFirstStretch || isLastStretch ? 0 : margin;
+                const obstacleBlocked = obstacles.some(rect => crosses(rect, p, q, obstacleClearance));
+                if (fromBlocked || toBlocked || obstacleBlocked) return;
                 const length = Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]);
                 const isHugging = dx !== 0 ? grid[1].hugging.has(p[1]) : grid[0].hugging.has(p[0]);
                 const cost = node.cost + length * (isHugging ? 1.02 : 1) + (direction === node.direction ? 0 : this.#bendCost);
@@ -344,6 +427,16 @@ class OrthogonalPath {
             });
         }
         return null;
+    }
+
+    /**
+     * Whether the segment from p to q comes closer than clearance to rect.
+     * @param {Rect} rect @param {Point} p @param {Point} q @param {number} clearance
+     * @returns {boolean}
+     */
+    static #crosses(rect, [x0, y0], [x1, y1], clearance) {
+        return Math.max(x0, x1) > rect.minX - clearance && Math.min(x0, x1) < rect.maxX + clearance &&
+            Math.max(y0, y1) > rect.minY - clearance && Math.min(y0, y1) < rect.maxY + clearance;
     }
 
     /**
