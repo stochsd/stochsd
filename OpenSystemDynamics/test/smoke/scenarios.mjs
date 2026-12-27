@@ -214,7 +214,7 @@ export const scenarios = [
 			steps.rubberBandSelect = await selection();
 
 			await page.click(...toPage([650, 100]));
-			await page.click(...toPage([350, 220]));
+			await page.click(...toPage(await page.run(`return Visuals.get("${flowId}").getValvePos()`)));
 			steps.clickFlowValve = await selection();
 
 			const flowEnd = await positionOf(`${flowId}.endHandle`);
@@ -475,6 +475,64 @@ export const scenarios = [
 			await page.click(...at(755, 100));
 			await drag([[850, 100], [750, 100], [664, 100]]);
 			steps.bendPulledBack = await flowState(3);
+			return steps;
+		},
+	},
+	{
+		// A flow dragged into a stock enters through the side whose triangle, between the stock's diagonals,
+		// is under the mouse. Moving the stock keeps that side, also after reloading. Bends placed by hand are kept.
+		name: "flow-into-stock-side",
+		async run(page) {
+			await page.run(`
+				${clickTool("stock", 100, 100)}
+				${clickTool("stock", 400, 250)}
+				setTimeUnits("Year");
+				$(".ui-dialog-content").each(function () { try { $(this).dialog("close"); } catch (e) { } });
+			`);
+			const [offsetX, offsetY] = await page.run(`const o = $(SVG.svgElement).offset(); return [o.left, o.top];`);
+			const at = (x, y) => [x + offsetX, y + offsetY];
+			const move = (x, y) => page.mouse("mouseMoved", ...at(x, y));
+			const drag = async (points, whileDragging = async () => { }) => {
+				await move(...points[0]);
+				await page.mouse("mousePressed", ...at(...points[0]));
+				for (const point of points.slice(1)) {
+					await move(...point);
+				}
+				await whileDragging();
+				await page.mouse("mouseReleased", ...at(...points.at(-1)));
+			};
+			const flowState = index => page.run(`
+				const flow = Visuals.get(primitives("Flow")[${index}].id);
+				return {
+					points: flow.getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
+					attached: [flow.getStartAttach()?.id ?? null, flow.getEndAttach()?.id ?? null],
+				};
+			`);
+			const steps = {};
+
+			const triangles = { top: [400, 236], left: [380, 250], bottom: [400, 264], right: [420, 250] };
+			for (const [side, point] of Object.entries(triangles)) {
+				await page.run(`ToolBox.setTool("flow", mouse.left);`);
+				await drag([[110, 100], [115, 100], [250, 150], point]);
+				steps[side] = await flowState(Object.keys(steps).length);
+			}
+
+			await drag([[400, 250], [450, 300], [500, 350]]);
+			steps.stockMoved = await Promise.all([0, 1, 2, 3].map(flowState));
+
+			// A bend added by right clicking while dragging stays when the stock moves
+			await page.run(`ToolBox.setTool("flow", mouse.left);`);
+			await drag([[100, 110], [100, 115], [100, 200]], async () => {
+				await page.mouse("mousePressed", ...at(100, 200), { button: "right" });
+				await page.mouse("mouseReleased", ...at(100, 200), { button: "right" });
+				await move(300, 200);
+				await move(480, 350);
+			});
+			steps.manualBend = await flowState(4);
+
+			await page.run(`UndoStack.storeState(); UndoStack.restoreCurrentState()`);
+			await drag([[500, 350], [450, 300], [400, 250]]);
+			steps.stockMovedBackAfterReload = await Promise.all([0, 1, 2, 3, 4].map(flowState));
 			return steps;
 		},
 	},

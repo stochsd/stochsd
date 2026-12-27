@@ -7,6 +7,15 @@ class FlowVisual extends BaseConnection {
 	_start_attach;
 	/** @type {StockVisual} */
 	_end_attach;
+	/**
+	 * Bends the user placed by hand, which rerouting must keep. Undefined until it is known, after loading,
+	 * whether the saved bends are an automatic route.
+	 * @type {number | undefined}
+	 */
+	#manualBends;
+	/** @type {StockVisual | null} - the stock the dragged end is routed into, to attach to when dropped */
+	#routedInto = null;
+	static #routeMargin = 20;
 	constructor(id, pos0, pos1) {
 		super(id, pos0, pos1);
 		this.updateDefinitionError();
@@ -63,29 +72,138 @@ class FlowVisual extends BaseConnection {
 	}
 
 	/**
+	 * Drags a bend the way the user does. The flow then keeps all its bends when its ends move.
+	 * @param {Handle} handle
+	 * @param {[number, number]} position
+	 */
+	dragBendTo(handle, position) {
+		this.#manualBends = this.path.points.length - 2;
+		this.dragHandleTo(handle, position);
+	}
+
+	/**
 	 * Drags the start or end handle the way the user does. When the other end is attached to a stock
-	 * and the flow has at most one bend, the flow is rerouted so the dragged end can go anywhere:
-	 * straight if it is beside the stock, otherwise with one bend.
+	 * and the user has placed no bends, the flow is rerouted so the dragged end can go anywhere.
+	 * Over another stock, it enters through the side whose triangle, between the stock's diagonals, is under the mouse.
+	 * Elsewhere it is straight if it is beside the stock, otherwise with one bend.
 	 * @param {Handle} handle
 	 * @param {[number, number]} position
 	 */
 	dragEndTo(handle, position) {
-		if (!this.#rerouteFromOtherStock(handle, position)) {
+		this.#routedInto = null;
+		if (!this.#rerouteIntoStockAt(handle, position) && !this.#rerouteFromOtherStock(handle, position)) {
 			this.dragHandleTo(handle, position);
 		}
 	}
 
 	/**
-	 * Moves an end along with the stock it is attached to. When the flow can be rerouted as in dragEndTo,
-	 * it is routed towards the stock's center, so it meets the middle of a side rather than a corner.
+	 * The stock the end was routed into by the last dragEndTo, to attach to when it is dropped.
+	 * @param {Handle} handle
+	 * @returns {StockVisual | null}
+	 */
+	stockRoutedInto(handle) {
+		const isDraggedEnd = handle === this.startHandle || handle === this.endHandle;
+		return isDraggedEnd ? this.#routedInto : null;
+	}
+
+	/**
+	 * Moves an end along with the stock it is attached to. When both ends are attached and the user has placed
+	 * no bends, the flow is rerouted, entering the end stock through the same side as before.
 	 * @param {Handle} handle
 	 * @param {[number, number]} position - where the end moves to otherwise
 	 * @param {[number, number]} stockCenter
 	 */
 	moveWithStock(handle, position, stockCenter) {
-		if (!this.#rerouteFromOtherStock(handle, stockCenter)) {
+		const route = this.#manualBendCount() === 0 ? this.#routeBetweenAttachedStocks() : null;
+		if (route) {
+			this.#setRoute(route);
+		} else if (!this.#rerouteFromOtherStock(handle, stockCenter)) {
 			this.dragHandleTo(handle, position);
 		}
+	}
+
+	/** @returns {number} */
+	#manualBendCount() {
+		return this.#manualBends ?? (this.path.points.length <= 3 ? 0 : this.path.points.length - 2);
+	}
+
+	/** After loading, finds out whether the saved bends are an automatic route, once both ends are attached. */
+	#detectManualBends() {
+		if (this.#manualBends !== undefined || !this.getStartAttach() || !this.getEndAttach()) {
+			return;
+		}
+		const points = this.path.points;
+		const route = points.length > 3 ? this.#routeBetweenAttachedStocks() : null;
+		const isRoute = route?.length === points.length && route.every((point, i) => distance(point, points[i]) <= 1);
+		this.#manualBends = points.length <= 3 || isRoute ? 0 : points.length - 2;
+	}
+
+	/** @param {Point[]} route */
+	#setRoute(route) {
+		this.path = new OrthogonalPath(route);
+		this.#manualBends = 0;
+		this.#syncHandles();
+	}
+
+	/**
+	 * The sides along the axis the flow now leaves or enters the stock at its fixed end, which rerouting keeps.
+	 * @param {boolean} isStartFixed - whether the fixed end is the start
+	 * @returns {Side[]}
+	 */
+	#sidesAlongFixedAxis(isStartFixed) {
+		const points = this.path.points;
+		const axis = this.path.segmentAxis(isStartFixed ? 0 : points.length - 2);
+		return axis === "horizontal" ? ["left", "right"] : ["top", "bottom"];
+	}
+
+	/**
+	 * A route that enters the end stock through the side it enters now, and leaves the start stock along the same axis.
+	 * @returns {Point[] | null} null if an end is not attached, or there is no route
+	 */
+	#routeBetweenAttachedStocks() {
+		const startStock = this.getStartAttach();
+		const endStock = this.getEndAttach();
+		if (!startStock || !endStock) {
+			return null;
+		}
+		const points = this.path.points;
+		const [[x0, y0], [x1, y1]] = points.slice(-2);
+		const endSide = x0 === x1 && y0 === y1
+			? OrthogonalPath.sideAt(endStock.getBoundRect(), [x1, y1])
+			: OrthogonalPath.sideEnteredMoving([x1 - x0, y1 - y0]);
+		return OrthogonalPath.route(
+			startStock.getBoundRect(), this.#sidesAlongFixedAxis(true), endStock.getBoundRect(), endSide, FlowVisual.#routeMargin
+		);
+	}
+
+	/**
+	 * Routes the dragged end into the side of the stock under position, if the other end is attached to another stock.
+	 * @param {Handle} handle
+	 * @param {[number, number]} position
+	 * @returns {boolean} false if the flow cannot be rerouted, and was left as it was
+	 */
+	#rerouteIntoStockAt(handle, position) {
+		const isStart = handle === this.startHandle;
+		const fixedStock = isStart ? this.getEndAttach() : this.getStartAttach();
+		if (!fixedStock || this.#manualBendCount() > 0) {
+			return false;
+		}
+		const target = Visuals.attachablesAt(...position)
+			.find(visual => visual.type === "stock" && visual !== fixedStock && !visual.isSelected());
+		if (!target) {
+			return false;
+		}
+		const targetRect = target.getBoundRect();
+		const route = OrthogonalPath.route(
+			fixedStock.getBoundRect(), this.#sidesAlongFixedAxis(!isStart),
+			targetRect, OrthogonalPath.sideAt(targetRect, position), FlowVisual.#routeMargin
+		);
+		if (!route) {
+			return false;
+		}
+		this.#setRoute(isStart ? route.reverse() : route);
+		this.#routedInto = target;
+		return true;
 	}
 
 	/**
@@ -99,7 +217,7 @@ class FlowVisual extends BaseConnection {
 		const { minX, maxX, minY, maxY } = stock ? stock.getBoundRect() : {};
 		const [x, y] = position;
 		const isInsideStock = stock && isInLimits(minX, x, maxX) && isInLimits(minY, y, maxY);
-		if (!stock || isInsideStock || this.path.points.length > 3) {
+		if (!stock || isInsideStock || this.#manualBendCount() > 0) {
 			return false;
 		}
 		const points = this.path.points;
@@ -120,8 +238,7 @@ class FlowVisual extends BaseConnection {
 			}
 			route = [stock.getFlowMountPos(bend), bend, position];
 		}
-		this.path = new OrthogonalPath(isStart ? route.reverse() : route);
-		this.#syncHandles();
+		this.#setRoute(isStart ? route.reverse() : route);
 		return true;
 	}
 
@@ -131,6 +248,9 @@ class FlowVisual extends BaseConnection {
 	 */
 	removeBendsInLine(movedHandle) {
 		this.path.removeShortSegments(8, this.handles.indexOf(movedHandle));
+		if (this.#manualBends !== undefined) {
+			this.#manualBends = Math.min(this.#manualBends, this.path.points.length - 2);
+		}
 		this.#syncHandles();
 	}
 
@@ -194,12 +314,16 @@ class FlowVisual extends BaseConnection {
 
 	setStartAttach(new_start_attach) {
 		super.setStartAttach(new_start_attach);
+		this.#routedInto = null;
+		this.#detectManualBends();
 		// needs to update Links a few times to follow along
 		for (let i = 0; i < 4; i++) Visuals.updateTwoPointers();
 	}
 
 	setEndAttach(new_end_attach) {
 		super.setEndAttach(new_end_attach);
+		this.#routedInto = null;
+		this.#detectManualBends();
 		for (let i = 0; i < 4; i++) Visuals.updateTwoPointers();
 	}
 	#createBendHandle(index) {
@@ -221,12 +345,18 @@ class FlowVisual extends BaseConnection {
 			this.primitive.setAttribute("ValveIndex", this.valveIndex);
 		}
 	}
+	/**
+	 * Adds a bend the user placed by hand, before the end. The flow then keeps its bends when its ends move.
+	 * @param {Point} pos
+	 */
 	addBend(pos) {
+		this.#manualBends = this.#manualBendCount() + 1;
 		this.path.addBend(pos)
 		this.#syncHandles()
 	}
 	removeLastBend() {
 		if (this.handles.length <= 2) return;
+		this.#manualBends = Math.max(0, this.#manualBendCount() - 1);
 		this.path.removeLastBend();
 		this.#syncHandles();
 	}
@@ -247,9 +377,10 @@ class FlowVisual extends BaseConnection {
 		const middlePointsString = this.primitive.getAttribute("MiddlePoints");
 		const points = this.#parseMiddlePoints(middlePointsString);
 		for (let point of points) {
-			this.addBend(point)
+			this.path.addBend(point);
 		}
 		this.path.fitFirstAxisToPoints();
+		this.#syncHandles();
 	}
 
 	getBoundRect() {

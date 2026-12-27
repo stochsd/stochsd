@@ -1,4 +1,7 @@
 // @ts-check
+/** @typedef {"left" | "right" | "top" | "bottom"} Side */
+/** @typedef {{ minX: number, maxX: number, minY: number, maxY: number }} Rect */
+
 class OrthogonalPath {
 
     /** @param {Point[]} points  */
@@ -126,4 +129,214 @@ class OrthogonalPath {
         this.points = this.points.map(([x, y]) => [x + diffX, y + diffY]);
     }
 
+    /** @type {Record<Side, Point>} */
+    static #outward = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
+    static #bendCost = 40;
+
+    /**
+     * The side of rect whose triangle, between the rect's diagonals, holds point.
+     * @param {Rect} rect
+     * @param {Point} point
+     * @returns {Side}
+     */
+    static sideAt({ minX, maxX, minY, maxY }, [x, y]) {
+        const dx = (x - (minX + maxX) / 2) / (maxX - minX);
+        const dy = (y - (minY + maxY) / 2) / (maxY - minY);
+        if (Math.abs(dx) > Math.abs(dy)) {
+            return dx < 0 ? "left" : "right";
+        }
+        return dy < 0 ? "top" : "bottom";
+    }
+
+    /**
+     * The side a path enters through, when its last segment travels in direction [dx, dy].
+     * @param {Point} direction
+     * @returns {Side}
+     */
+    static sideEnteredMoving([dx, dy]) {
+        if (Math.abs(dx) >= Math.abs(dy)) {
+            return dx > 0 ? "left" : "right";
+        }
+        return dy > 0 ? "top" : "bottom";
+    }
+
+    /**
+     * The cheapest route from one of fromSides of from, to toSide of to. It is straight when the sides face each other,
+     * and otherwise leaves and enters at the middle of the sides and bends margin away from the rects.
+     * @param {Rect} from
+     * @param {Side[]} fromSides
+     * @param {Rect} to
+     * @param {Side} toSide
+     * @param {number} margin
+     * @returns {Point[] | null} null if there is no route, e.g. when the rects overlap
+     */
+    static route(from, fromSides, to, toSide, margin) {
+        const routes = fromSides
+            .map(fromSide => this.#straightRoute(from, fromSide, to, toSide) ?? this.#gridRoute(from, fromSide, to, toSide, margin))
+            .filter(route => route !== null);
+        const cost = (/** @type {Point[]} */ route) => this.#length(route) + this.#bendCost * (route.length - 2);
+        routes.sort((a, b) => cost(a) - cost(b));
+        return routes[0] ?? null;
+    }
+
+    /**
+     * @param {Rect} rect
+     * @param {0 | 1} dim 0 for x, 1 for y
+     * @returns {[number, number]}
+     */
+    static #range(rect, dim) {
+        return dim === 0 ? [rect.minX, rect.maxX] : [rect.minY, rect.maxY];
+    }
+
+    /**
+     * @param {Rect} rect
+     * @param {Side} side
+     * @returns {Point}
+     */
+    static #sideCenter(rect, side) {
+        const [dx, dy] = this.#outward[side];
+        const [minX, maxX] = this.#range(rect, 0);
+        const [minY, maxY] = this.#range(rect, 1);
+        return [
+            dx === 0 ? (minX + maxX) / 2 : dx < 0 ? minX : maxX,
+            dy === 0 ? (minY + maxY) / 2 : dy < 0 ? minY : maxY,
+        ];
+    }
+
+    /**
+     * A straight route, if the sides face each other and overlap. It goes through the middle of the side of to
+     * if it can, else the middle of the side of from, else the middle of the overlap.
+     * @param {Rect} from @param {Side} fromSide @param {Rect} to @param {Side} toSide
+     * @returns {Point[] | null}
+     */
+    static #straightRoute(from, fromSide, to, toSide) {
+        const [dx, dy] = this.#outward[fromSide];
+        const [toDx, toDy] = this.#outward[toSide];
+        if (dx !== -toDx || dy !== -toDy) {
+            return null;
+        }
+        const along = dx !== 0 ? 0 : 1;
+        const across = 1 - along;
+        const sign = dx + dy;
+        const fromEdge = this.#sideCenter(from, fromSide)[along];
+        const toEdge = this.#sideCenter(to, toSide)[along];
+        if ((toEdge - fromEdge) * sign <= 0) {
+            return null;
+        }
+        const [fromLow, fromHigh] = this.#range(from, across);
+        const [toLow, toHigh] = this.#range(to, across);
+        const low = Math.max(fromLow, toLow);
+        const high = Math.min(fromHigh, toHigh);
+        if (low >= high) {
+            return null;
+        }
+        const middles = [(toLow + toHigh) / 2, (fromLow + fromHigh) / 2];
+        const crossing = middles.find(middle => low <= middle && middle <= high) ?? (low + high) / 2;
+        /** @type {(a: number) => Point} */
+        const point = a => along === 0 ? [a, crossing] : [crossing, a];
+        return [point(fromEdge), point(toEdge)];
+    }
+
+    /**
+     * Searches the cheapest route along a grid of lines through the side middles, margin outside the rects
+     * and halfway between them. Segments keep margin / 2 away from the rects, except the first and the last,
+     * which go straight out of from and into to.
+     * @param {Rect} from @param {Side} fromSide @param {Rect} to @param {Side} toSide @param {number} margin
+     * @returns {Point[] | null}
+     */
+    static #gridRoute(from, fromSide, to, toSide, margin) {
+        const start = this.#sideCenter(from, fromSide);
+        const end = this.#sideCenter(to, toSide);
+        /** @type {Point[]} */
+        const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        const [outX, outY] = this.#outward[fromSide];
+        const [inX, inY] = this.#outward[toSide];
+        const startDirection = directions.findIndex(([dx, dy]) => dx === outX && dy === outY);
+        const endDirection = directions.findIndex(([dx, dy]) => dx === -inX && dy === -inY);
+
+        /** Grid lines in one dimension, and those hugging a rect, which are avoided when a line between is as good */
+        const gridLines = (/** @type {0 | 1} */ dim) => {
+            const [fromLow, fromHigh] = this.#range(from, dim);
+            const [toLow, toHigh] = this.#range(to, dim);
+            const hugging = [fromLow - margin, fromHigh + margin, toLow - margin, toHigh + margin];
+            const lines = [start[dim], end[dim], ...hugging];
+            if (fromHigh < toLow) lines.push((fromHigh + toLow) / 2);
+            if (toHigh < fromLow) lines.push((toHigh + fromLow) / 2);
+            return { lines: [...new Set(lines)].sort((a, b) => a - b), hugging: new Set(hugging) };
+        };
+        const grid = [gridLines(0), gridLines(1)];
+        const startIndex = [grid[0].lines.indexOf(start[0]), grid[1].lines.indexOf(start[1])];
+        const endIndex = [grid[0].lines.indexOf(end[0]), grid[1].lines.indexOf(end[1])];
+        const pointAt = (/** @type {number[]} */ [i, j]) => /** @type {Point} */([grid[0].lines[i], grid[1].lines[j]]);
+
+        const clearance = margin / 2;
+        /** @type {(rect: Rect, p: Point, q: Point) => boolean} */
+        const crosses = (rect, [x0, y0], [x1, y1]) =>
+            Math.max(x0, x1) > rect.minX - clearance && Math.min(x0, x1) < rect.maxX + clearance &&
+            Math.max(y0, y1) > rect.minY - clearance && Math.min(y0, y1) < rect.maxY + clearance;
+
+        /** @typedef {{ index: number[], direction: number, cost: number, previous: Node | null }} Node */
+        /** @type {Node[]} */
+        const open = [{ index: startIndex, direction: startDirection, cost: 0, previous: null }];
+        const done = new Set();
+        while (open.length > 0) {
+            open.sort((a, b) => a.cost - b.cost);
+            const node = /** @type {Node} */ (open.shift());
+            const isEnd = node.index[0] === endIndex[0] && node.index[1] === endIndex[1];
+            if (isEnd && node.direction === endDirection) {
+                return this.#nodePoints(node, pointAt);
+            }
+            const key = `${node.index},${node.direction}`;
+            if (done.has(key)) continue;
+            done.add(key);
+            const isStart = node.previous === null;
+            directions.forEach(([dx, dy], direction) => {
+                const [currentX, currentY] = directions[node.direction];
+                const isReverse = dx === -currentX && dy === -currentY;
+                if (isReverse || (isStart && direction !== node.direction)) return;
+                const index = [node.index[0] + dx, node.index[1] + dy];
+                if (index[0] < 0 || index[0] >= grid[0].lines.length || index[1] < 0 || index[1] >= grid[1].lines.length) return;
+                const p = pointAt(node.index);
+                const q = pointAt(index);
+                const isLast = index[0] === endIndex[0] && index[1] === endIndex[1] && direction === endDirection;
+                if ((!isStart && crosses(from, p, q)) || (!isLast && crosses(to, p, q))) return;
+                const length = Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]);
+                const isHugging = dx !== 0 ? grid[1].hugging.has(p[1]) : grid[0].hugging.has(p[0]);
+                const cost = node.cost + length * (isHugging ? 1.02 : 1) + (direction === node.direction ? 0 : this.#bendCost);
+                open.push({ index, direction, cost, previous: node });
+            });
+        }
+        return null;
+    }
+
+    /**
+     * The points of the route that ends in node, without the ones in the middle of a straight stretch.
+     * @param {{ index: number[], direction: number, previous: any }} node
+     * @param {(index: number[]) => Point} pointAt
+     * @returns {Point[]}
+     */
+    static #nodePoints(node, pointAt) {
+        /** @type {Point[]} */
+        const points = [pointAt(node.index)];
+        while (node.previous) {
+            const isBend = node.previous.previous && node.previous.direction !== node.direction;
+            if (isBend || !node.previous.previous) {
+                points.unshift(pointAt(node.previous.index));
+            }
+            node = node.previous;
+        }
+        return points;
+    }
+
+    /**
+     * @param {Point[]} points
+     * @returns {number}
+     */
+    static #length(points) {
+        let length = 0;
+        for (let i = 1; i < points.length; i++) {
+            length += Math.abs(points[i][0] - points[i - 1][0]) + Math.abs(points[i][1] - points[i - 1][1]);
+        }
+        return length;
+    }
 }
