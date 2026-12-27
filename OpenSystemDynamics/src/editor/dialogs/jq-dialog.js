@@ -130,6 +130,12 @@ class jqDialog {
 		})
 	}
 
+	/** @param {boolean} enabled */
+	setApplyEnabled(enabled) {
+		$(this.dialog).dialog("widget").find(".ui-dialog-buttonpane button")
+			.filter((_, button) => $(button).text() === "Apply")
+			.button(enabled ? "enable" : "disable");
+	}
 	applyChanges() {
 		this.makeApply();
 		$(this.dialog).dialog('close');
