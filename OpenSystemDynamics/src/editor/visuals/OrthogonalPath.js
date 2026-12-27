@@ -149,6 +149,36 @@ class OrthogonalPath {
     }
 
     /**
+     * The side that a line from inside rect to outside it crosses.
+     * @param {Rect} rect
+     * @param {Point} inside
+     * @param {Point} outside
+     * @returns {Side}
+     */
+    static sideCrossed({ minX, maxX, minY, maxY }, [x0, y0], [x1, y1]) {
+        const [dx, dy] = [x1 - x0, y1 - y0];
+        // How far along the line it reaches the left or right side, and the top or bottom side
+        const tX = dx === 0 ? Infinity : ((dx > 0 ? maxX : minX) - x0) / dx;
+        const tY = dy === 0 ? Infinity : ((dy > 0 ? maxY : minY) - y0) / dy;
+        if (tX < tY) {
+            return dx > 0 ? "right" : "left";
+        }
+        return dy > 0 ? "bottom" : "top";
+    }
+
+    /**
+     * The side a path leaves through, when its first segment travels in direction [dx, dy].
+     * @param {Point} direction
+     * @returns {Side}
+     */
+    static sideLeftMoving([dx, dy]) {
+        if (Math.abs(dx) >= Math.abs(dy)) {
+            return dx > 0 ? "right" : "left";
+        }
+        return dy > 0 ? "bottom" : "top";
+    }
+
+    /**
      * The side a path enters through, when its last segment travels in direction [dx, dy].
      * @param {Point} direction
      * @returns {Side}
@@ -161,18 +191,18 @@ class OrthogonalPath {
     }
 
     /**
-     * The cheapest route from one of fromSides of from, to toSide of to. It is straight when the sides face each other,
+     * The cheapest route from fromSide of from, to one of toSides of to. It is straight when the sides face each other,
      * and otherwise leaves and enters at the middle of the sides and bends margin away from the rects.
      * @param {Rect} from
-     * @param {Side[]} fromSides
-     * @param {Rect} to
-     * @param {Side} toSide
+     * @param {Side} fromSide
+     * @param {Rect} to - may be a point, a rect without size
+     * @param {Side[]} toSides
      * @param {number} margin
      * @returns {Point[] | null} null if there is no route, e.g. when the rects overlap
      */
-    static route(from, fromSides, to, toSide, margin) {
-        const routes = fromSides
-            .map(fromSide => this.#straightRoute(from, fromSide, to, toSide) ?? this.#gridRoute(from, fromSide, to, toSide, margin))
+    static route(from, fromSide, to, toSides, margin) {
+        const routes = toSides
+            .map(toSide => this.#straightRoute(from, fromSide, to, toSide) ?? this.#gridRoute(from, fromSide, to, toSide, margin))
             .filter(route => route !== null);
         const cost = (/** @type {Point[]} */ route) => this.#length(route) + this.#bendCost * (route.length - 2);
         routes.sort((a, b) => cost(a) - cost(b));
@@ -227,7 +257,7 @@ class OrthogonalPath {
         const [toLow, toHigh] = this.#range(to, across);
         const low = Math.max(fromLow, toLow);
         const high = Math.min(fromHigh, toHigh);
-        if (low >= high) {
+        if (low > high) {
             return null;
         }
         const middles = [(toLow + toHigh) / 2, (fromLow + fromHigh) / 2];
@@ -239,7 +269,7 @@ class OrthogonalPath {
 
     /**
      * Searches the cheapest route along a grid of lines through the side middles, margin outside the rects
-     * and halfway between them. Segments keep margin / 2 away from the rects, except the first and the last,
+     * and halfway between them. Segments keep margin away from the rects, except the first and the last,
      * which go straight out of from and into to.
      * @param {Rect} from @param {Side} fromSide @param {Rect} to @param {Side} toSide @param {number} margin
      * @returns {Point[] | null}
@@ -269,15 +299,14 @@ class OrthogonalPath {
         const endIndex = [grid[0].lines.indexOf(end[0]), grid[1].lines.indexOf(end[1])];
         const pointAt = (/** @type {number[]} */ [i, j]) => /** @type {Point} */([grid[0].lines[i], grid[1].lines[j]]);
 
-        const clearance = margin / 2;
-        /** @type {(rect: Rect, p: Point, q: Point) => boolean} */
-        const crosses = (rect, [x0, y0], [x1, y1]) =>
+        /** @type {(rect: Rect, p: Point, q: Point, clearance: number) => boolean} */
+        const crosses = (rect, [x0, y0], [x1, y1], clearance) =>
             Math.max(x0, x1) > rect.minX - clearance && Math.min(x0, x1) < rect.maxX + clearance &&
             Math.max(y0, y1) > rect.minY - clearance && Math.min(y0, y1) < rect.maxY + clearance;
 
-        /** @typedef {{ index: number[], direction: number, cost: number, previous: Node | null }} Node */
+        /** @typedef {{ index: number[], direction: number, cost: number, previous: Node | null, isFirstStretch: boolean }} Node */
         /** @type {Node[]} */
-        const open = [{ index: startIndex, direction: startDirection, cost: 0, previous: null }];
+        const open = [{ index: startIndex, direction: startDirection, cost: 0, previous: null, isFirstStretch: true }];
         const done = new Set();
         while (open.length > 0) {
             open.sort((a, b) => a.cost - b.cost);
@@ -298,12 +327,20 @@ class OrthogonalPath {
                 if (index[0] < 0 || index[0] >= grid[0].lines.length || index[1] < 0 || index[1] >= grid[1].lines.length) return;
                 const p = pointAt(node.index);
                 const q = pointAt(index);
-                const isLast = index[0] === endIndex[0] && index[1] === endIndex[1] && direction === endDirection;
-                if ((!isStart && crosses(from, p, q)) || (!isLast && crosses(to, p, q))) return;
+                // The first stretch goes straight out of from, and the last straight into to, so they need no clearance
+                // from them. The last may pass close by from, so there is a route also when to is right next to it.
+                const isFirstStretch = node.isFirstStretch && direction === startDirection;
+                const [endX, endY] = directions[endDirection];
+                const isTowardsEnd = (end[0] - q[0]) * endX + (end[1] - q[1]) * endY >= 0;
+                const isOnEndLine = dx !== 0 ? q[1] === end[1] : q[0] === end[0];
+                const isLastStretch = direction === endDirection && isOnEndLine && isTowardsEnd;
+                const fromBlocked = isFirstStretch ? false : crosses(from, p, q, isLastStretch ? 0 : margin);
+                const toBlocked = isLastStretch ? false : crosses(to, p, q, margin);
+                if (fromBlocked || toBlocked) return;
                 const length = Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]);
                 const isHugging = dx !== 0 ? grid[1].hugging.has(p[1]) : grid[0].hugging.has(p[0]);
                 const cost = node.cost + length * (isHugging ? 1.02 : 1) + (direction === node.direction ? 0 : this.#bendCost);
-                open.push({ index, direction, cost, previous: node });
+                open.push({ index, direction, cost, previous: node, isFirstStretch });
             });
         }
         return null;

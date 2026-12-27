@@ -15,6 +15,10 @@ class FlowVisual extends BaseConnection {
 	#manualBends;
 	/** @type {StockVisual | null} - the stock the dragged end is routed into, to attach to when dropped */
 	#routedInto = null;
+	/** @type {Side | null} - the side of the other end's stock the mouse left through while dragging an end */
+	#leftThrough = null;
+	/** @type {Point | null} - where the mouse last was inside the other end's stock while dragging an end */
+	#lastInside = null;
 	static #routeMargin = 20;
 	constructor(id, pos0, pos1) {
 		super(id, pos0, pos1);
@@ -84,14 +88,27 @@ class FlowVisual extends BaseConnection {
 	/**
 	 * Drags the start or end handle the way the user does. When the other end is attached to a stock
 	 * and the user has placed no bends, the flow is rerouted so the dragged end can go anywhere.
-	 * Over another stock, it enters through the side whose triangle, between the stock's diagonals, is under the mouse.
-	 * Elsewhere it is straight if it is beside the stock, otherwise with one bend.
+	 * Stocks are divided into four triangles by their diagonals, one for each side. The flow leaves the other end's stock
+	 * through the side whose triangle the mouse left it through, and enters a stock under the mouse through the side
+	 * whose triangle the mouse is on.
 	 * @param {Handle} handle
 	 * @param {[number, number]} position
 	 */
 	dragEndTo(handle, position) {
 		this.#routedInto = null;
-		if (!this.#rerouteIntoStockAt(handle, position) && !this.#rerouteFromOtherStock(handle, position)) {
+		const fixedStock = handle === this.startHandle ? this.getEndAttach() : this.getStartAttach();
+		const { minX, maxX, minY, maxY } = fixedStock?.getBoundRect() ?? {};
+		const [x, y] = position;
+		if (fixedStock && isInLimits(minX, x, maxX) && isInLimits(minY, y, maxY)) {
+			this.#lastInside = position;
+			this.dragHandleTo(handle, position);
+			return;
+		}
+		if (fixedStock && this.#lastInside) {
+			this.#leftThrough = OrthogonalPath.sideCrossed(fixedStock.getBoundRect(), this.#lastInside, position);
+			this.#lastInside = null;
+		}
+		if (!this.#rerouteTowards(handle, position) && !this.#rerouteFromOtherStock(handle, position)) {
 			this.dragHandleTo(handle, position);
 		}
 	}
@@ -108,7 +125,7 @@ class FlowVisual extends BaseConnection {
 
 	/**
 	 * Moves an end along with the stock it is attached to. When both ends are attached and the user has placed
-	 * no bends, the flow is rerouted, entering the end stock through the same side as before.
+	 * no bends, the flow is rerouted, leaving and entering the stocks through the same sides as before.
 	 * @param {Handle} handle
 	 * @param {[number, number]} position - where the end moves to otherwise
 	 * @param {[number, number]} stockCenter
@@ -146,18 +163,23 @@ class FlowVisual extends BaseConnection {
 	}
 
 	/**
-	 * The sides along the axis the flow now leaves or enters the stock at its fixed end, which rerouting keeps.
-	 * @param {boolean} isStartFixed - whether the fixed end is the start
-	 * @returns {Side[]}
+	 * The side the flow now leaves the start stock through, or enters the end stock through.
+	 * @param {boolean} isStart
+	 * @param {StockVisual} stock - attached at that end
+	 * @returns {Side}
 	 */
-	#sidesAlongFixedAxis(isStartFixed) {
+	#currentSide(isStart, stock) {
 		const points = this.path.points;
-		const axis = this.path.segmentAxis(isStartFixed ? 0 : points.length - 2);
-		return axis === "horizontal" ? ["left", "right"] : ["top", "bottom"];
+		const [[x0, y0], [x1, y1]] = isStart ? points.slice(0, 2) : points.slice(-2);
+		if (x0 === x1 && y0 === y1) {
+			return OrthogonalPath.sideAt(stock.getBoundRect(), isStart ? [x0, y0] : [x1, y1]);
+		}
+		const direction = /** @type {Point} */ ([x1 - x0, y1 - y0]);
+		return isStart ? OrthogonalPath.sideLeftMoving(direction) : OrthogonalPath.sideEnteredMoving(direction);
 	}
 
 	/**
-	 * A route that enters the end stock through the side it enters now, and leaves the start stock along the same axis.
+	 * A route that leaves the start stock and enters the end stock through the sides it does now.
 	 * @returns {Point[] | null} null if an end is not attached, or there is no route
 	 */
 	#routeBetweenAttachedStocks() {
@@ -166,47 +188,52 @@ class FlowVisual extends BaseConnection {
 		if (!startStock || !endStock) {
 			return null;
 		}
-		const points = this.path.points;
-		const [[x0, y0], [x1, y1]] = points.slice(-2);
-		const endSide = x0 === x1 && y0 === y1
-			? OrthogonalPath.sideAt(endStock.getBoundRect(), [x1, y1])
-			: OrthogonalPath.sideEnteredMoving([x1 - x0, y1 - y0]);
 		return OrthogonalPath.route(
-			startStock.getBoundRect(), this.#sidesAlongFixedAxis(true), endStock.getBoundRect(), endSide, FlowVisual.#routeMargin
+			startStock.getBoundRect(), this.#currentSide(true, startStock),
+			endStock.getBoundRect(), [this.#currentSide(false, endStock)], FlowVisual.#routeMargin
 		);
 	}
 
 	/**
-	 * Routes the dragged end into the side of the stock under position, if the other end is attached to another stock.
+	 * Routes the dragged end to position, if the other end is attached to a stock. It leaves that stock through the side
+	 * the mouse left it through, or else the side it does now. Into a stock under position, it enters through the side
+	 * whose triangle position is on, elsewhere, or if it cannot get there, it reaches position from any direction.
 	 * @param {Handle} handle
 	 * @param {[number, number]} position
 	 * @returns {boolean} false if the flow cannot be rerouted, and was left as it was
 	 */
-	#rerouteIntoStockAt(handle, position) {
+	#rerouteTowards(handle, position) {
 		const isStart = handle === this.startHandle;
 		const fixedStock = isStart ? this.getEndAttach() : this.getStartAttach();
 		if (!fixedStock || this.#manualBendCount() > 0) {
 			return false;
 		}
 		const target = Visuals.attachablesAt(...position)
-			.find(visual => visual.type === "stock" && visual !== fixedStock && !visual.isSelected());
-		if (!target) {
-			return false;
+			.find(visual => visual.type === "stock" && visual !== fixedStock && !visual.isSelected()) ?? null;
+		const fixedRect = fixedStock.getBoundRect();
+		const fixedSide = this.#leftThrough ?? this.#currentSide(!isStart, fixedStock);
+		const margin = FlowVisual.#routeMargin;
+		if (target) {
+			const targetRect = target.getBoundRect();
+			const route = OrthogonalPath.route(fixedRect, fixedSide, targetRect, [OrthogonalPath.sideAt(targetRect, position)], margin);
+			if (route) {
+				this.#setRoute(isStart ? route.reverse() : route);
+				this.#routedInto = target;
+				return true;
+			}
 		}
-		const targetRect = target.getBoundRect();
-		const route = OrthogonalPath.route(
-			fixedStock.getBoundRect(), this.#sidesAlongFixedAxis(!isStart),
-			targetRect, OrthogonalPath.sideAt(targetRect, position), FlowVisual.#routeMargin
-		);
+		const [x, y] = position;
+		const point = { minX: x, maxX: x, minY: y, maxY: y };
+		const route = OrthogonalPath.route(fixedRect, fixedSide, point, ["left", "right", "top", "bottom"], margin);
 		if (!route) {
 			return false;
 		}
 		this.#setRoute(isStart ? route.reverse() : route);
-		this.#routedInto = target;
 		return true;
 	}
 
 	/**
+	 * Reroutes towards position, from the side of the other end's stock closest to it, if #rerouteTowards cannot.
 	 * @param {Handle} handle
 	 * @param {[number, number]} position
 	 * @returns {boolean} false if the flow cannot be rerouted, and was left as it was
@@ -315,6 +342,12 @@ class FlowVisual extends BaseConnection {
 	setStartAttach(new_start_attach) {
 		super.setStartAttach(new_start_attach);
 		this.#routedInto = null;
+		this.#leftThrough = null;
+		// A flow being drawn starts inside its stock, and leaves through the side the mouse leaves through
+		const { minX, maxX, minY, maxY } = new_start_attach?.getBoundRect() ?? {};
+		const [x, y] = this.startHandle.getPos();
+		const isStartInside = new_start_attach && isInLimits(minX, x, maxX) && isInLimits(minY, y, maxY);
+		this.#lastInside = isStartInside ? [x, y] : null;
 		this.#detectManualBends();
 		// needs to update Links a few times to follow along
 		for (let i = 0; i < 4; i++) Visuals.updateTwoPointers();
@@ -323,6 +356,8 @@ class FlowVisual extends BaseConnection {
 	setEndAttach(new_end_attach) {
 		super.setEndAttach(new_end_attach);
 		this.#routedInto = null;
+		this.#leftThrough = null;
+		this.#lastInside = null;
 		this.#detectManualBends();
 		for (let i = 0; i < 4; i++) Visuals.updateTwoPointers();
 	}

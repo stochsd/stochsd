@@ -458,7 +458,7 @@ export const scenarios = [
 			await drag([[220, 400], [215, 400], [300, 450], [480, 550]]);
 			steps.bentBetweenStocks = await flowState(1);
 
-			// Dragging the end back beside the stock removes the bend
+			// Dragging the end back beside the stock keeps it leaving through the bottom, the side the mouse left through
 			await page.run(`ToolBox.setTool("flow", mouse.left);`);
 			await drag([[200, 410], [200, 412], [200, 430], [300, 500], [300, 405]]);
 			steps.endDraggedBack = await flowState(2);
@@ -533,6 +533,11 @@ export const scenarios = [
 			await page.run(`UndoStack.storeState(); UndoStack.restoreCurrentState()`);
 			await drag([[500, 350], [450, 300], [400, 250]]);
 			steps.stockMovedBackAfterReload = await Promise.all([0, 1, 2, 3, 4].map(flowState));
+
+			// The flow leaves through the side the mouse leaves the stock through, also when it is not the closest one
+			await page.run(`ToolBox.setTool("flow", mouse.left);`);
+			await drag([[100, 95], [100, 90], [100, 60], [200, 60], [400, 264]]);
+			steps.leftThroughTop = await flowState(5);
 			return steps;
 		},
 	},
