@@ -1,0 +1,51 @@
+{
+  "created": [
+    "FlowGhostVisual",
+    "black",
+    [
+      700,
+      600
+    ],
+    "Flow1",
+    true
+  ],
+  "ghostButtonDisabled": false,
+  "afterColor": [
+    "FlowGhostVisual",
+    "red",
+    [
+      700,
+      600
+    ],
+    "Flow1",
+    true
+  ],
+  "flowIconColorAfterGhostColor": "green",
+  "iconsRandom": [
+    "dice=visible",
+    "questionmark=hidden"
+  ],
+  "iconsError": [
+    "dice=hidden",
+    "questionmark=visible"
+  ],
+  "iconsFixed": [
+    "dice=hidden",
+    "questionmark=hidden"
+  ],
+  "moveValveWithGhostSelected": true,
+  "afterReload": [
+    "FlowGhostVisual",
+    "red",
+    [
+      700,
+      600
+    ],
+    "Flow1",
+    true
+  ],
+  "ghostsAfterDeletingFlow": [
+    "Stock1"
+  ],
+  "errors": []
+}

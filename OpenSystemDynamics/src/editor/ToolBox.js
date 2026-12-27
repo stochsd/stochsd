@@ -63,7 +63,7 @@ class ToolBox {
 		/** @type {VisualType[]} */
 		const rotatableNameTypes = ["stock", "variable", "constant", "converter", "flow"];
 		const hasRotatableName = selection.some(s => rotatableNameTypes.includes(s.type))
-		const hasFlow = selection.some(s => s.type == "flow")
+		const hasFlow = selection.some(s => s instanceof FlowVisual)
 		const hasLink = selection.some(s => s.type == "link")
 		const numberboxError = NumberboxTool.getSelectionError()
 		const ghostError = GhostTool.getSelectionError()
