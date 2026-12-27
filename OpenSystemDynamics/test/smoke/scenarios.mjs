@@ -556,6 +556,44 @@ export const scenarios = [
 		},
 	},
 	{
+		// Resetting the simulation clears the plots, and resizing a plot afterwards does not bring back the old graph
+		name: "reset-then-resize-plots",
+		async run(page) {
+			await page.run(`
+				${buildModel}
+				const [first, second] = primitives("Stock").map(stock => stock.id);
+				for (const [type, ids] of [["TimePlot", [first]], ["XyPlot", [first, second]], ["HistoPlot", [first]]]) {
+					const display = primitives(type)[0];
+					display.setAttribute("Primitives", ids.join(","));
+					Visuals.get(display.id).render();
+				}
+			`);
+			await page.run(simulate);
+			// Whether each plot draws a graph, after the delayed updateChart has run
+			const drawsGraph = `
+				await new Promise(resolve => setTimeout(resolve, 500));
+				return ["TimePlot", "XyPlot", "HistoPlot"].map(type => {
+					const plot = Visuals.get(primitives(type)[0].id);
+					return type + "=" + ($(plot.chartDiv).find(".jqplot-series-canvas").length > 0);
+				});
+			`;
+			const steps = {};
+			steps.afterRun = await page.run(drawsGraph);
+			await page.run(`ToolBox.setTool("reset", mouse.left);`);
+			steps.afterReset = await page.run(drawsGraph);
+			await page.run(`
+				for (const type of ["TimePlot", "XyPlot", "HistoPlot"]) {
+					const plot = Visuals.get(primitives(type)[0].id);
+					const [x, y] = plot.endHandle.getPos();
+					plot.endHandle.setPos([x + 40, y + 30]);
+					plot.update();
+				}
+			`);
+			steps.afterResize = await page.run(drawsGraph);
+			return steps;
+		},
+	},
+	{
 		// A link that is not attached in both ends is deleted when the mouse is released
 		name: "unattached-link",
 		async run(page) {

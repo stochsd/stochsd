@@ -211,6 +211,7 @@ class TimePlotVisual extends PlotVisual {
 		this.primitive.setAttribute("AxisLimits", JSON.stringify(axisLimits));
 	}
 	setEmptyPlot() {
+		this.serieArray = undefined;
 		$(this.chartDiv).empty();
 		let idsToDisplay = getDisplayIds(this.primitive);
 		let selected_str = "None selected";

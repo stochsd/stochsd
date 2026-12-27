@@ -231,6 +231,7 @@ class HistoPlotVisual extends PlotVisual {
 		}
 	}
 	setEmptyPlot() {
+		this.serieArray = undefined;
 		$(this.chartDiv).empty();
 		let idsToDisplay = getDisplayIds(this.primitive);
 		let selected_str = "None selected";
