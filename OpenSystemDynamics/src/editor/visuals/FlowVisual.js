@@ -19,7 +19,7 @@ class FlowVisual extends BaseConnection {
 	#leftThrough = null;
 	/** @type {Point | null} - where the mouse last was inside the other end's stock while dragging an end */
 	#lastInside = null;
-	static #routeMargin = 20;
+	static #routeMargin = 30;
 	constructor(id, pos0, pos1) {
 		super(id, pos0, pos1);
 		this.updateDefinitionError();
