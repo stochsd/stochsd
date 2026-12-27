@@ -1,0 +1,18 @@
+{
+  "afterRun": [
+    "TimePlot=true",
+    "XyPlot=true",
+    "HistoPlot=true"
+  ],
+  "afterReset": [
+    "TimePlot=false",
+    "XyPlot=false",
+    "HistoPlot=false"
+  ],
+  "afterResize": [
+    "TimePlot=false",
+    "XyPlot=false",
+    "HistoPlot=false"
+  ],
+  "errors": []
+}
