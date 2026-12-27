@@ -198,5 +198,49 @@
     ],
     "valveIndex": 2
   },
+  "bendDragged": {
+    "points": [
+      "100,81",
+      "100,36",
+      "250,36",
+      "250,299",
+      "400,299",
+      "400,269"
+    ],
+    "attached": [
+      "44",
+      "45"
+    ],
+    "valveIndex": 2
+  },
+  "stockMovedWithDraggedBend": {
+    "points": [
+      "100,81",
+      "100,36",
+      "250,36",
+      "250,299",
+      "400,299",
+      "400,289"
+    ],
+    "attached": [
+      "44",
+      "45"
+    ],
+    "valveIndex": 2
+  },
+  "endDraggedAfterBendDragged": {
+    "points": [
+      "100,81",
+      "100,51",
+      "250,51",
+      "250,270",
+      "375,270"
+    ],
+    "attached": [
+      "44",
+      "45"
+    ],
+    "valveIndex": 2
+  },
   "errors": []
 }

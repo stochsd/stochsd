@@ -539,6 +539,20 @@ export const scenarios = [
 			await page.run(`ToolBox.setTool("flow", mouse.left);`);
 			await drag([[100, 95], [100, 90], [100, 60], [200, 60], [400, 264]]);
 			steps.leftThroughTop = await flowState(5);
+
+			// A dragged bend is kept when a stock moves, but dragging an end routes the flow anew
+			const flow5 = `Visuals.get(primitives("Flow")[5].id)`;
+			await page.click(...at(...await page.run(`return ${flow5}.getValvePos()`)));
+			const bend = await page.run(`return ${flow5}.getHandles()[2].getPos()`);
+			await drag([bend, [bend[0], bend[1] - 5], [bend[0], bend[1] - 15]]);
+			steps.bendDragged = await flowState(5);
+			await page.click(...at(650, 600));
+			await drag([[400, 250], [400, 260], [400, 270]]);
+			steps.stockMovedWithDraggedBend = await flowState(5);
+			await page.click(...at(...await page.run(`return ${flow5}.getValvePos()`)));
+			const end = await page.run(`return ${flow5}.endHandle.getPos()`);
+			await drag([end, [end[0], end[1] - 5], [380, 270]]);
+			steps.endDraggedAfterBendDragged = await flowState(5);
 			return steps;
 		},
 	},

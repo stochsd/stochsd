@@ -13,6 +13,8 @@ class FlowVisual extends BaseConnection {
 	 * @type {number | undefined}
 	 */
 	#manualBends;
+	/** Whether the user has dragged a bend of the automatic route, which is then kept when a stock moves */
+	#isRouteAdjusted = false;
 	/** @type {StockVisual | null} - the stock the dragged end is routed into, to attach to when dropped */
 	#routedInto = null;
 	/** @type {Side | null} - the side of the other end's stock the mouse left through while dragging an end */
@@ -76,12 +78,13 @@ class FlowVisual extends BaseConnection {
 	}
 
 	/**
-	 * Drags a bend the way the user does. The flow then keeps all its bends when its ends move.
+	 * Drags a bend the way the user does. The bends are then kept when a stock moves,
+	 * until an end is dragged, which routes the flow anew.
 	 * @param {Handle} handle
 	 * @param {[number, number]} position
 	 */
 	dragBendTo(handle, position) {
-		this.#manualBends = this.path.points.length - 2;
+		this.#isRouteAdjusted = true;
 		this.dragHandleTo(handle, position);
 	}
 
@@ -124,13 +127,17 @@ class FlowVisual extends BaseConnection {
 	}
 
 	/**
-	 * Moves an end along with the stock it is attached to. When both ends are attached and the user has placed
-	 * no bends, the flow is rerouted, leaving and entering the stocks through the same sides as before.
+	 * Moves an end along with the stock it is attached to. When both ends are attached and the user has neither placed
+	 * nor dragged bends, the flow is rerouted, leaving and entering the stocks through the same sides as before.
 	 * @param {Handle} handle
 	 * @param {[number, number]} position - where the end moves to otherwise
 	 * @param {[number, number]} stockCenter
 	 */
 	moveWithStock(handle, position, stockCenter) {
+		if (this.#isRouteAdjusted) {
+			this.dragHandleTo(handle, position);
+			return;
+		}
 		const route = this.#manualBendCount() === 0 ? this.#routeBetweenAttachedStocks() : null;
 		if (route) {
 			this.#setRoute(route, true);
@@ -165,6 +172,7 @@ class FlowVisual extends BaseConnection {
 		const segmentCountBefore = this.path.points.length - 1;
 		this.path = new OrthogonalPath(route);
 		this.#manualBends = 0;
+		this.#isRouteAdjusted = false;
 		this.#syncHandles();
 		if (!keepValve || route.length - 1 !== segmentCountBefore) {
 			this.#placeValveOnLongestSegment();
