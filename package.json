@@ -9,6 +9,7 @@
 	},
 	"scripts": {
 		"start": "nw .",
-		"test": "node OpenSystemDynamics/test/smoke/run.mjs"
+		"test": "node OpenSystemDynamics/test/smoke/run.mjs",
+		"test:update": "node OpenSystemDynamics/test/smoke/run.mjs --update"
 	}
 }
