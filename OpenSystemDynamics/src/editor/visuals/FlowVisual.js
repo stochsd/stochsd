@@ -333,6 +333,11 @@ class FlowVisual extends BaseConnection {
 		this.variable.getElementsByClassName("highlight")[0].setAttribute("fill", color);
 		this.name_element.setAttribute("fill", color);
 		this.getHandles().map(anchor => anchor.setColor(color));
+		// The icons are white while selected, and get their color back in unselect
+		if (!this.selected) {
+			this.icons.setColor(color);
+		}
+		findGhostsOfID(this.id).forEach(ghostId => Visuals.getOnePointer(ghostId)?.setColor(this.color));
 	}
 
 	makeGraphics() {
@@ -342,7 +347,7 @@ class FlowVisual extends BaseConnection {
 		this.innerPath = SVG.widePath(3, "white"); // Must have white otherwise path is black
 		this.arrowHeadPath = SVG.arrowHead(this.color, defaultFill, { "class": "element" });
 		this.flowPathGroup = SVG.group([this.startCloud, this.endCloud, this.outerPath, this.innerPath, this.arrowHeadPath]);
-		this.valve = SVG.path("M8,8 -8,-8 8,-8 -8,8 Z", this.color, defaultFill, "element");
+		this.valve = SVG.valve(this.color, defaultFill);
 		this.name_element = SVG.text(0, -this.getRadius(), "variable", "name_element");
 		this.icons = SVG.icons(defaultStroke, defaultFill, "icons");
 		this.variable = SVG.group([
@@ -422,6 +427,7 @@ class FlowVisual extends BaseConnection {
 			this.icons.set("questionmark", hasDefError ? "visible" : "hidden");
 			this.icons.set("dice", (!hasDefError && hasRandomFunction(getValue(this.primitive))) ? "visible" : "hidden");
 		}
+		findGhostsOfID(this.id).forEach(ghostId => Visuals.getOnePointer(ghostId)?.update());
 	}
 
 	updateGraphics() {

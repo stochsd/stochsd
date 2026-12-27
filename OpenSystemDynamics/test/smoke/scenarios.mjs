@@ -497,6 +497,65 @@ export const scenarios = [
 		},
 	},
 	{
+		// A ghost of a flow is only the flow's circle with the valve. It follows the flow's color,
+		// is not moved by the move valve tool, survives reloading and is deleted with the flow
+		name: "flow-ghost",
+		async run(page) {
+			await page.run(`
+				${buildModel}
+				${selectOnly(`primitives("Flow")[0]`)}
+				${clickTool("ghost", 700, 600)}
+			`);
+			const ghostDetails = `
+				const ghost = Visuals.onePointers().find(visual => visual.isGhost && visual.type == "flow");
+				return ghost && [ghost.constructor.name, ghost.color, ghost.getPos(), ghost.name_element.textContent, ghost.group.parentNode === SVG.flowLayer];
+			`;
+			const steps = {};
+			steps.created = await page.run(ghostDetails);
+			steps.ghostButtonDisabled = await page.run(`${selectOnly(`primitives("Flow")[0]`)} ToolBox.updateButtons(); return $("#btn_ghost").prop("disabled")`);
+			await page.run(`
+				${selectOnly(`primitives("Flow")[0]`)}
+				Visuals.setSelectionColor("red");
+			`);
+			steps.afterColor = await page.run(ghostDetails);
+			// Setting the color with the ghost selected colors the original, including its icons since it is not selected
+			steps.flowIconColorAfterGhostColor = await page.run(`
+				const ghost = Visuals.onePointers().find(visual => visual.isGhost && visual.type == "flow");
+				${selectOnly("ghost")}
+				Visuals.setSelectionColor("green");
+				return Visuals.get(primitives("Flow")[0].id).icons.elements["dice"].getAttribute("fill");
+			`);
+			await page.run(`${selectOnly(`primitives("Flow")[0]`)} Visuals.setSelectionColor("red");`);
+			// Changing the flow's definition updates the icons of the ghost, as the definition editor does it
+			const ghostIconsAfterDefinition = definition => `
+				const flow = primitives("Flow")[0];
+				setValue2(flow, ${JSON.stringify(definition)});
+				Visuals.get(flow.id).update();
+				const ghost = Visuals.onePointers().find(visual => visual.isGhost && visual.type == "flow");
+				return ["dice", "questionmark"].map(icon => icon + "=" + ghost.icons.elements[icon].getAttribute("visibility"));
+			`;
+			steps.iconsRandom = await page.run(ghostIconsAfterDefinition("Rand()"));
+			steps.iconsError = await page.run(ghostIconsAfterDefinition("[NoSuchPrimitive]"));
+			steps.iconsFixed = await page.run(ghostIconsAfterDefinition("5"));
+			steps.moveValveWithGhostSelected = await page.run(`
+				const ghost = Visuals.onePointers().find(visual => visual.isGhost && visual.type == "flow");
+				${selectOnly("ghost")}
+				ToolBox.updateButtons();
+				const disabled = $("#btn_movevalve").prop("disabled");
+				ToolBox.setTool("movevalve", mouse.left);
+				return disabled;
+			`);
+			await page.run(`UndoStack.storeState(); UndoStack.restoreCurrentState()`);
+			steps.afterReload = await page.run(ghostDetails);
+			await page.run(`
+				${selectOnly(`primitives("Flow")[0]`)}
+				ToolBox.setTool("delete", mouse.left);
+			`);
+			steps.ghostsAfterDeletingFlow = await page.run(`return primitives("Ghost").map(getName)`);
+			return steps;
+		},
+	},
+	{
 		// A link that is not attached in both ends is deleted when the mouse is released
 		name: "unattached-link",
 		async run(page) {

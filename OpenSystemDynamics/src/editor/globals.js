@@ -37,6 +37,7 @@ const type_size = {
 	"stock": [80, 60],
 	"variable": [60, 60],
 	"converter": [80, 60],
+	"flow": [60, 60],
 	"text": [120, 60]
 }
 /** 

@@ -339,6 +339,32 @@ class ConstantVisual extends VariableVisual {
 	}
 }
 
+/** A ghost of a flow: only the flow's variable circle with the valve above it, and no flow path */
+class FlowGhostVisual extends VariableVisual {
+	/** @returns {VisualType} */
+	get type() {
+		return "flow";
+	}
+	constructor(id, pos, extras) {
+		super(id, pos, extras);
+		// The name is placed further up when above, so it does not overlap the valve
+		this.namePosList = [[0, 34], [23, 5], [0, -33], [-23, 5]];
+	}
+	getImage() {
+		const [circle, ...rest] = super.getImage();
+		// White like the flow's circle, so it hides the part of the valve behind it
+		circle.setAttribute("fill", "white");
+		return [
+			SVG.valve(this.color, defaultFill, { "transform": `translate(0,${-this.getRadius()})` }),
+			circle,
+			...rest
+		];
+	}
+	getLayer() {
+		return SVG.flowLayer;
+	}
+}
+
 class ConverterVisual extends OnePointer {
 	/** @returns {VisualType} */
 	get type() {

@@ -101,7 +101,7 @@ class RotateNameTool extends BaseTool {
 class MoveValveTool extends BaseTool {
 	static enterTool() {
 		for (let visual of Visuals.selected()) {
-			if (visual.type == "flow") {
+			if (visual instanceof FlowVisual) {
 				visual.moveValve();
 			}
 		}
@@ -125,7 +125,7 @@ class GhostTool extends OnePointCreateTool {
 	static init() {
 		this.id_to_ghost = null;
 		/** @type {VisualType[]} */
-		this.ghostable_primitives = ["stock", "variable", "constant", "converter"];
+		this.ghostable_primitives = ["stock", "variable", "constant", "converter", "flow"];
 	}
 	static create(x, y) {
 		let source = findID(this.id_to_ghost);

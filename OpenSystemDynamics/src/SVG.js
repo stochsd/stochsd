@@ -556,6 +556,16 @@ class SVG {
 		}
 		return result
 	}
+	/**
+	 * The valve of a flow, centered at the origin and lying along a horizontal flow
+	 * @param {string} stroke
+	 * @param {string} fill
+	 * @param {{ [k: string]: string } | null} [extraAttributes=null]
+	 * @returns {Path}
+	 */
+	static valve(stroke, fill, extraAttributes = null) {
+		return SVG.path("M8,8 -8,-8 8,-8 -8,8 Z", stroke, fill, "element", extraAttributes);
+	}
 	static ghost(stroke, fill, markclass = "") {
 		let newElement = document.createElementNS("http://www.w3.org/2000/svg", 'path');
 		newElement.setAttribute("stroke", stroke);
