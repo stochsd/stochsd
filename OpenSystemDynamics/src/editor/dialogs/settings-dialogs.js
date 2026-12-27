@@ -184,6 +184,13 @@ class SimulationSettings extends jqDialog {
 		</tr>
 		</table>
 		<div class="simulation-settings-warning"></div>
+		<label class="limit-steps-option" style="display: none;">
+			<input class="limit-steps-checkbox" type="checkbox" ${checkedHtml(Preferences.get("limitSimulationSteps"))}>
+			Limit simulations to 10<sup>5</sup> time steps<br/>
+			<div style="color: var(--color-text-secondary); font-size: 0.85em; padding-left:1.5rem;">
+				Saved as a preference (Help &rarr; Preferences &rarr; Simulation).
+			</div>
+		</label>
 		`);
 
 		this.bindEnterApplyEvents();
@@ -193,11 +200,14 @@ class SimulationSettings extends jqDialog {
 		this.step_field = $(this.dialogContent).find(".input-step");
 		this.warning_div = $(this.dialogContent).find(".simulation-settings-warning");
 		this.method_select = $(this.dialogContent).find(".input-method");
+		this.limit_option = $(this.dialogContent).find(".limit-steps-option");
+		this.limit_checkbox = $(this.dialogContent).find(".limit-steps-checkbox");
 
 		this.start_field.keyup(() => this.checkValidTimeSettings());
 		this.end_field.keyup(() => this.checkValidTimeSettings());
 		this.step_field.keyup(() => this.checkValidTimeSettings());
 		this.method_select.change(() => this.checkValidTimeSettings());
+		this.limit_checkbox.change(() => this.checkValidTimeSettings());
 
 		this.checkValidTimeSettings();
 	}
@@ -212,7 +222,23 @@ class SimulationSettings extends jqDialog {
 		return SimulationSettings.roundTime(Number(this.end_field.val()) - Number(this.start_field.val()));
 	}
 
+	/** E.g. 250312 gives 2.5·10<sup>5</sup> */
+	static formatSteps(steps) {
+		const rounded = Number(steps.toPrecision(3));
+		const exponent = Math.floor(Math.log10(rounded));
+		const mantissa = Number((rounded / 10 ** exponent).toPrecision(3));
+		return `${mantissa == 1 ? "" : mantissa+"·"}10<sup>${exponent}</sup>`;
+	}
+
+	/** Shows what is wrong with the settings, and only allows Apply when they are accepted */
 	checkValidTimeSettings() {
+		const valid = this.validateTimeSettings();
+		this.setApplyEnabled(valid);
+		return valid;
+	}
+
+	validateTimeSettings() {
+		this.limit_option.hide();
 		if (isNaN(this.start_field.val()) || this.start_field.val().trim() === "") {
 			this.warning_div.html(warningHtml(`Start <b>${this.start_field.val()}</b> is not a decimal number.`, true));
 			return false;
@@ -228,18 +254,25 @@ class SimulationSettings extends jqDialog {
 		} else if (Number(this.step_field.val()) <= 0) {
 			this.warning_div.html(warningHtml(`Step must be &gt;0`, true));
 			return false;
-		} else if (Preferences.get("limitSimulationSteps") && this.getLength() / Number(this.step_field.val()) > 1e5) {
-			let iterations = Math.ceil(this.getLength() / Number(this.step_field.val()));
-			let iters_str = format_number(iterations, { use_e_format_upper_limit: 1e5, precision: 3 });
+		}
+
+		const iterations = Math.ceil(this.getLength() / Number(this.step_field.val()));
+		// Shown whenever the limit matters, so the user can also find it to turn the limit back on
+		this.limit_option.toggle(iterations > 1e5);
+		const iters_str = SimulationSettings.formatSteps(iterations);
+		if (iterations > 1e5 && this.limit_checkbox.is(":checked")) {
 			this.warning_div.html(warningHtml(`
 				This simulation requires ${iters_str} time steps. <br/>
 				The limit is 10<sup>5</sup> time steps per simulation.
-			`, true));
+			`, true) + `<br/><span class="warning">To allow it, uncheck:</span>`);
 			return false;
-
-		} else if (Preferences.get("limitSimulationSteps") && this.getLength() / Number(this.step_field.val()) > 1e4) {
-			let iterations = Math.ceil(this.getLength() / Number(this.step_field.val()));
-			let iters_str = format_number(iterations, { use_e_format_upper_limit: 1e4, precision: 3 });
+		} else if (iterations > 1e5) {
+			this.warning_div.html(noteHtml(`
+				This simulation requires ${iters_str} time steps. <br/>
+				This may significantly slow down the simulation.
+			`));
+			return true;
+		} else if (iterations > 1e4) {
 			this.warning_div.html(noteHtml(`
 				This simulation requires ${iters_str} time steps. <br/>
 				More than 10<sup>4</sup> time steps per simulation <br/>
@@ -259,6 +292,13 @@ class SimulationSettings extends jqDialog {
 		return true;
 	}
 
+	applyChanges() {
+		// Enter in a field also applies, so it is blocked here and not only by the disabled button
+		if (this.checkValidTimeSettings()) {
+			super.applyChanges();
+		}
+	}
+
 	makeApply() {
 		let validSettings = this.checkValidTimeSettings();
 		if (validSettings) {
@@ -267,6 +307,7 @@ class SimulationSettings extends jqDialog {
 			setTimeStep(this.step_field.val());
 			let method = $(".input-method :selected").val();
 			setAlgorithm(method);
+			Preferences.set("limitSimulationSteps", this.limit_checkbox.is(":checked"));
 			if (Simulation.status == "none" || Simulation.status == "stopped") {
 				RunToolbar.updateProgressBar(SimulationResults.getCurrentTime());
 			}
