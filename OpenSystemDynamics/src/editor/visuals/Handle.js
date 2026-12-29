@@ -1,4 +1,4 @@
-/** @typedef {"invalid" | "start" | "end" | "control1" | "control2" | "bend"} HandleType */
+/** @typedef {"invalid" | "start" | "end" | "control1" | "control2" | "bend" | "segment"} HandleType */
 class Handle extends BaseVisual {
 	/** @type {HandleType} */
 	#handleType

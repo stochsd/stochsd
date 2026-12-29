@@ -118,12 +118,15 @@ class MouseTool extends BaseTool {
 			ToolBox.updateButtons()			
 		}
 	}
+	/** Right clicking a selected flow puts its route back the way it is automatically */
 	static rightMouseDown(x, y) {
-		const selectedHandle = Visuals.selectedHandle();
-		if (selectedHandle &&
-			selectedHandle.getParent().getType() === "flow" &&
-			selectedHandle.getHandleType() === "end") {
-			FlowTool.rightMouseDown(x, y);
+		const selection = Visuals.selected();
+		const flow = selection[0];
+		if (!mouse.isLeftDown && selection.length === 1 && flow instanceof FlowVisual && flow.isNear([x, y])) {
+			flow.resetRoute();
+			flow.update();
+			Visuals.connectionsAttachedTo(flow).forEach(conn => conn.update());
+			UndoStack.storeState();
 		}
 	}
 }

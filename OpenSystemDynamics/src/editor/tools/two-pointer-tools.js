@@ -117,9 +117,10 @@ class FlowTool extends TwoPointerTool {
 		/** @type {FlowVisual} */
 		const parent = mainHandle.getParent();
 
-		if (mainHandle.getHandleType() === "bend") {
-			parent.dragBendTo(mainHandle, [x, y]);
-		} else {
+		const handleType = mainHandle.getHandleType();
+		if (handleType === "segment") {
+			parent.dragSegmentTo(mainHandle, [x, y]);
+		} else if (handleType === "start" || handleType === "end") {
 			parent.dragEndTo(mainHandle, [x, y]);
 		}
 		parent.update();
@@ -137,27 +138,7 @@ class FlowTool extends TwoPointerTool {
 		this.current_connection.updateNamePosition();
 	}
 	static rightMouseDown(x, y) {
-		if (mouse.isLeftDown) {
-			const child = Visuals.selectedHandle();
-			if (child) {
-				/** @type {FlowVisual} */
-				const parent = child.getParent();
-				if (parent.getType() === "flow" && child.getHandleType() === "end") {
-					if (distance(parent.lastBendPos(), [x, y]) < 10) {
-						if (parent.handles.length > 2) {
-							// remove last middle anchor
-							parent.removeLastBend();
-							parent.dragEndTo(child, [x, y]);
-							parent.update();
-						}
-					} else {
-						// Add middle anchor 
-						parent.addBend([x, y]);
-						parent.selectWithOnlyHandle(child);
-					}
-				}
-			}
-		} else {
+		if (!mouse.isLeftDown) {
 			// bugfix: unselect to not unattach on next empty click
 			Visuals.unselectAll();
 			ToolBox.setTool("mouse");
@@ -180,6 +161,10 @@ class FlowTool extends TwoPointerTool {
 		const handle = Visuals.getHandle(node_id);
 		/** @type {FlowVisual} */
 		const flow = handle.getParent();
+		if (handle.getHandleType() !== "start" && handle.getHandleType() !== "end") {
+			flow.update();
+			return;
+		}
 		// An end routed into a stock sits on its edge, where attachHandle would not find it
 		const routedInto = flow.stockRoutedInto(handle);
 		if (routedInto && handle.getHandleType() === "start") {
@@ -189,7 +174,6 @@ class FlowTool extends TwoPointerTool {
 		} else {
 			attachHandle(handle);
 		}
-		flow.removeBendsInLine(handle);
 		flow.update();
 	}
 	static getType() {

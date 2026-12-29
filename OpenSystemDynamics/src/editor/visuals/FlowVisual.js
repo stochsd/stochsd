@@ -8,14 +8,13 @@ class FlowVisual extends BaseConnection {
 	/** @type {StockVisual} */
 	_end_attach;
 	/**
-	 * Indices in path.points of the bends the user placed by right clicking, in order. Rerouting keeps the flow
-	 * up to the last of them, and routes only on from there. Undefined until it is known, after loading,
-	 * whether the saved bends are an automatic route.
-	 * @type {number[] | undefined}
+	 * Where the user put the middle segments of routes of the given shape, by segment index. Kept while the route
+	 * has another shape, for when it gets that shape back.
+	 * @type {{ shape: string, segments: (SegmentAdjustment | null)[] }}
 	 */
-	#placedBends;
-	/** Whether the user has dragged a bend of the automatic route, which is then kept when a stock moves */
-	#isRouteAdjusted = false;
+	#adjustments = { shape: "", segments: [] };
+	/** @type {Handle[]} - one for each middle segment, to drag it sideways */
+	#segmentHandles = [];
 	/** @type {StockVisual | null} - the stock the dragged end is routed into, to attach to when dropped */
 	#routedInto = null;
 	/** @type {Side | null} - the side of the other end's stock the mouse left through while dragging an end */
@@ -81,33 +80,73 @@ class FlowVisual extends BaseConnection {
 	}
 
 	/**
-	 * Drags a bend the way the user does. The bends are then kept when a stock moves,
-	 * until an end is dragged, which routes the flow anew.
-	 * @param {Handle} handle
+	 * Slides a middle segment sideways to position, as far as it can go keeping the route's shape and its distance
+	 * to the stocks. Where it is put is kept when the stocks move, as part of the route's shape.
+	 * @param {Handle} handle - the segment's handle
 	 * @param {[number, number]} position
 	 */
-	dragBendTo(handle, position) {
-		this.#isRouteAdjusted = true;
-		this.dragHandleTo(handle, position);
+	dragSegmentTo(handle, position) {
+		const index = this.#segmentHandles.indexOf(handle) + 1;
+		const points = this.path.points;
+		if (index < 1 || index > points.length - 3) {
+			return;
+		}
+		const { from, to } = this.#endRects();
+		const range = OrthogonalPath.segmentRange(points, index, from, to, FlowVisual.#routeMargin, []);
+		const isHorizontal = points[index][1] === points[index + 1][1];
+		const wanted = Math.round(position[isHorizontal ? 1 : 0]);
+		const coordinate = range ? Math.min(range.high, Math.max(range.low, wanted)) : wanted;
+		const moved = OrthogonalPath.withSegmentAt(points, index, coordinate);
+		const shape = OrthogonalPath.shapeOf(moved);
+		const segments = shape === this.#adjustments.shape ? [...this.#adjustments.segments] : [];
+		segments[index] = range ? OrthogonalPath.adjustmentInRange({ ...range, current: coordinate }) : null;
+		this.#setAdjustments({ shape, segments });
+		this.path = new OrthogonalPath(moved);
+		this.#syncHandles();
+	}
+
+	/** Puts the middle segments back where the automatic route has them. */
+	resetRoute() {
+		this.#setAdjustments({ shape: "", segments: [] });
+		const rerouted = this.#routeBetweenEnds();
+		if (rerouted) {
+			this.#setRoute(rerouted.route, rerouted, true);
+		}
 	}
 
 	/**
-	 * Drags the start or end handle the way the user does. When the other end is attached to a stock
-	 * and the user has placed no bends, the flow is rerouted so the dragged end can go anywhere.
+	 * Whether point is on the flow's path, or its valve or variable.
+	 * @param {Point} point
+	 * @returns {boolean}
+	 */
+	isNear(point) {
+		const points = this.path.points;
+		const isNearSegment = points.slice(1).some((q, i) => {
+			const p = points[i];
+			const nearest = /** @type {Point} */ ([0, 1].map(d => Math.min(Math.max(p[d], q[d]), Math.max(Math.min(p[d], q[d]), point[d]))));
+			return distance(nearest, point) <= 6;
+		});
+		return isNearSegment || distance(this.getVariablePos(), point) <= this.getRadius();
+	}
+
+	/** @param {{ shape: string, segments: (SegmentAdjustment | null)[] }} adjustments */
+	#setAdjustments(adjustments) {
+		this.#adjustments = adjustments;
+		const isAdjusted = adjustments.segments.some(segment => segment);
+		this.primitive.setAttribute("RouteAdjustments", isAdjusted ? JSON.stringify(adjustments) : "");
+	}
+
+	/**
+	 * Drags the start or end handle the way the user does. When the other end is attached to a stock,
+	 * the flow is rerouted so the dragged end can go anywhere.
 	 * Stocks are divided into four triangles by their diagonals, one for each side. The flow leaves the other end's stock
 	 * through the side whose triangle the mouse left it through, and enters a stock under the mouse through the side
-	 * whose triangle the mouse is on, where along the side the mouse is. When the user has placed bends, the end is routed on from the last of them.
+	 * whose triangle the mouse is on, where along the side the mouse is.
 	 * @param {Handle} handle
 	 * @param {[number, number]} position
 	 */
 	dragEndTo(handle, position) {
 		this.#routedInto = null;
-		if (this.#placedBendIndices().length > 0) {
-			if (handle !== this.endHandle || !this.#rerouteFromPlacedBend(position)) {
-				this.dragHandleTo(handle, position);
-			}
-			return;
-		}
 		const fixedStock = handle === this.startHandle ? this.getEndAttach() : this.getStartAttach();
 		const { minX, maxX, minY, maxY } = fixedStock?.getBoundRect() ?? {};
 		const [x, y] = position;
@@ -136,74 +175,48 @@ class FlowVisual extends BaseConnection {
 	}
 
 	/**
-	 * Moves an end along with the stock it is attached to. When both ends are attached and the user has neither placed
-	 * nor dragged bends, the flow is rerouted, leaving and entering the stocks through the same sides as before.
+	 * Moves an end along with the stock it is attached to, rerouting the flow. It leaves and enters the stocks through
+	 * the same sides as before, and keeps where the user put its ends and middle segments.
 	 * @param {Handle} handle
-	 * @param {[number, number]} position - where the end moves to otherwise
+	 * @param {[number, number]} position - where the end moves to if the flow cannot be rerouted
 	 * @param {[number, number]} stockCenter
 	 */
 	moveWithStock(handle, position, stockCenter) {
-		if (this.#isRouteAdjusted) {
-			this.dragHandleTo(handle, position);
-			return;
-		}
-		if (this.#placedBendIndices().length > 0) {
-			const endStock = this.getEndAttach();
-			const isRerouted = handle === this.endHandle && endStock
-				&& this.#rerouteFromPlacedBend(this.#placedAt(false, endStock) ?? stockCenter, endStock, this.#currentSide(false, endStock));
-			if (!isRerouted) {
-				this.dragHandleTo(handle, position);
-			}
-			return;
-		}
-		const route = this.#routeBetweenAttachedStocks();
-		if (route) {
-			this.#setRoute(route, true);
+		const rerouted = this.#routeBetweenEnds();
+		if (rerouted) {
+			this.#setRoute(rerouted.route, rerouted, true);
 		} else if (!this.#rerouteFromOtherStock(handle, stockCenter)) {
 			this.dragHandleTo(handle, position);
 		}
 	}
 
 	/**
-	 * Until it is known whether saved bends are an automatic route, a flow with more than one bend has them all placed.
-	 * @returns {number[]}
+	 * The rects the flow goes between: the stocks it is attached to, and the points of its unattached ends.
+	 * @returns {{ from: Rect, to: Rect }}
 	 */
-	#placedBendIndices() {
-		return this.#placedBends ?? this.#allBendIndices(this.path.points.length > 3);
-	}
-
-	/**
-	 * @param {boolean} arePlaced
-	 * @returns {number[]} the indices of all bends if arePlaced, else none
-	 */
-	#allBendIndices(arePlaced) {
-		const bendCount = arePlaced ? this.path.points.length - 2 : 0;
-		return Array.from({ length: bendCount }, (_, i) => i + 1);
-	}
-
-	/** After loading, finds out whether the saved bends are an automatic route, once both ends are attached. */
-	#detectPlacedBends() {
-		if (this.#placedBends !== undefined || !this.getStartAttach() || !this.getEndAttach()) {
-			return;
-		}
+	#endRects() {
 		const points = this.path.points;
-		const route = points.length > 3 ? this.#routeBetweenAttachedStocks() : null;
-		const isRoute = route?.length === points.length && route.every((point, i) => distance(point, points[i]) <= 1);
-		this.#placedBends = this.#allBendIndices(points.length > 3 && !isRoute);
+		/** @type {(stock: StockVisual | null, point: Point) => Rect} */
+		const rectOf = (stock, [x, y]) => stock ? stock.getBoundRect() : { minX: x, maxX: x, minY: y, maxY: y };
+		return { from: rectOf(this.getStartAttach(), points[0]), to: rectOf(this.getEndAttach(), points[points.length - 1]) };
 	}
 
 	/**
-	 * @param {Point[]} route
+	 * @param {Point[]} route - from start to end
+	 * @param {{ from: Rect, to: Rect } | null} ends - what the route goes between, to place its middle segments
+	 * where the user put them, if it has the shape they were put in, or else where the automatic route has them
 	 * @param {boolean} [keepValve] - keep the valve on its segment, if the route has as many segments as before.
 	 * Otherwise the valve goes on the longest segment, rather than e.g. a short one before a bend.
 	 */
-	#setRoute(route, keepValve = false) {
+	#setRoute(route, ends, keepValve = false) {
 		const segmentCountBefore = this.path.points.length - 1;
-		this.path = new OrthogonalPath(route);
-		this.#placedBends = [];
-		this.#isRouteAdjusted = false;
+		const adjustments = OrthogonalPath.shapeOf(route) === this.#adjustments.shape ? this.#adjustments.segments : [];
+		const points = ends
+			? OrthogonalPath.placeMiddleSegments(route, ends.from, ends.to, FlowVisual.#routeMargin, [], adjustments)
+			: route;
+		this.path = new OrthogonalPath(points);
 		this.#syncHandles();
-		if (!keepValve || route.length - 1 !== segmentCountBefore) {
+		if (!keepValve || points.length - 1 !== segmentCountBefore) {
 			this.#placeValveOnLongestSegment();
 		}
 	}
@@ -218,14 +231,14 @@ class FlowVisual extends BaseConnection {
 	/**
 	 * The side the flow now leaves the start stock through, or enters the end stock through.
 	 * @param {boolean} isStart
-	 * @param {StockVisual} stock - attached at that end
+	 * @param {Rect} rect - of the stock attached at that end
 	 * @returns {Side}
 	 */
-	#currentSide(isStart, stock) {
+	#currentSide(isStart, rect) {
 		const points = this.path.points;
 		const [[x0, y0], [x1, y1]] = isStart ? points.slice(0, 2) : points.slice(-2);
 		if (x0 === x1 && y0 === y1) {
-			return OrthogonalPath.sideAt(stock.getBoundRect(), isStart ? [x0, y0] : [x1, y1]);
+			return OrthogonalPath.sideAt(rect, isStart ? [x0, y0] : [x1, y1]);
 		}
 		const direction = /** @type {Point} */ ([x1 - x0, y1 - y0]);
 		return isStart ? OrthogonalPath.sideLeftMoving(direction) : OrthogonalPath.sideEnteredMoving(direction);
@@ -243,26 +256,31 @@ class FlowVisual extends BaseConnection {
 	}
 
 	/**
-	 * A route that leaves the start stock and enters the end stock through the sides it does now,
-	 * where the user put the ends.
-	 * @returns {Point[] | null} null if an end is not attached, or there is no route
+	 * A route that leaves the start stock and enters the end stock through the sides it does now, where the user put
+	 * the ends. An unattached end is reached from any direction.
+	 * @returns {{ route: Point[], from: Rect, to: Rect } | null} null if no end is attached, or there is no route
 	 */
-	#routeBetweenAttachedStocks() {
+	#routeBetweenEnds() {
 		const startStock = this.getStartAttach();
 		const endStock = this.getEndAttach();
-		if (!startStock || !endStock) {
+		if (!startStock && !endStock) {
 			return null;
 		}
-		return OrthogonalPath.route(
-			startStock.getBoundRect(), [this.#currentSide(true, startStock)],
-			endStock.getBoundRect(), [this.#currentSide(false, endStock)], FlowVisual.#routeMargin,
-			{ fromAt: this.#placedAt(true, startStock), toAt: this.#placedAt(false, endStock) }
+		const { from, to } = this.#endRects();
+		/** @type {Side[]} */
+		const allSides = ["left", "right", "top", "bottom"];
+		const route = OrthogonalPath.route(
+			from, startStock ? [this.#currentSide(true, from)] : allSides,
+			to, endStock ? [this.#currentSide(false, to)] : allSides, FlowVisual.#routeMargin,
+			{ fromAt: startStock ? this.#placedAt(true, startStock) : undefined, toAt: endStock ? this.#placedAt(false, endStock) : undefined }
 		);
+		return route ? { route, from, to } : null;
 	}
 
 	/**
-	 * Routes the dragged end to position, if the other end is attached to a stock. It leaves that stock through the side
+	 * Routes the dragged end to position. If the other end is attached to a stock, it leaves that stock through the side
 	 * the mouse left it through, or else the side it does now, where the user put the end if it is the same side.
+	 * An unattached other end is left in any direction.
 	 * Into a stock under position, it enters through the side whose triangle position is on, where along it position is,
 	 * elsewhere, or if it cannot get there, it reaches position from any direction.
 	 * @param {Handle} handle
@@ -272,32 +290,36 @@ class FlowVisual extends BaseConnection {
 	#rerouteTowards(handle, position) {
 		const isStart = handle === this.startHandle;
 		const fixedStock = isStart ? this.getEndAttach() : this.getStartAttach();
-		if (!fixedStock) {
-			return false;
-		}
 		const target = Visuals.attachablesAt(...position)
 			.find(visual => visual.type === "stock" && visual !== fixedStock && !visual.isSelected()) ?? null;
-		const fixedRect = fixedStock.getBoundRect();
-		const fixedSide = this.#leftThrough ?? this.#currentSide(!isStart, fixedStock);
+		const points = this.path.points;
+		const [fixedX, fixedY] = isStart ? points[points.length - 1] : points[0];
+		const fixedRect = fixedStock ? fixedStock.getBoundRect() : { minX: fixedX, maxX: fixedX, minY: fixedY, maxY: fixedY };
+		/** @type {Side[]} */
+		const fixedSides = fixedStock
+			? [this.#leftThrough ?? this.#currentSide(!isStart, fixedRect)]
+			: ["left", "right", "top", "bottom"];
+		const fromAt = fixedStock ? this.#placedAt(!isStart, fixedStock) : undefined;
 		const margin = FlowVisual.#routeMargin;
 		if (target) {
 			const targetRect = target.getBoundRect();
 			const targetSide = OrthogonalPath.sideAt(targetRect, position);
 			const toAt = OrthogonalPath.pointOnSide(targetRect, targetSide, position, FlowVisual.#middleSnap);
-			const route = OrthogonalPath.route(fixedRect, [fixedSide], targetRect, [targetSide], margin, { fromAt: this.#placedAt(!isStart, fixedStock), toAt });
+			const route = OrthogonalPath.route(fixedRect, fixedSides, targetRect, [targetSide], margin, { fromAt, toAt });
 			if (route) {
-				this.#setRoute(isStart ? route.reverse() : route);
+				const ends = isStart ? { from: targetRect, to: fixedRect } : { from: fixedRect, to: targetRect };
+				this.#setRoute(isStart ? route.reverse() : route, ends);
 				this.#routedInto = target;
 				return true;
 			}
 		}
 		const [x, y] = position;
 		const point = { minX: x, maxX: x, minY: y, maxY: y };
-		const route = OrthogonalPath.route(fixedRect, [fixedSide], point, ["left", "right", "top", "bottom"], margin, { fromAt: this.#placedAt(!isStart, fixedStock) });
+		const route = OrthogonalPath.route(fixedRect, fixedSides, point, ["left", "right", "top", "bottom"], margin, { fromAt });
 		if (!route) {
 			return false;
 		}
-		this.#setRoute(isStart ? route.reverse() : route);
+		this.#setRoute(isStart ? route.reverse() : route, isStart ? { from: point, to: fixedRect } : { from: fixedRect, to: point });
 		return true;
 	}
 
@@ -334,19 +356,8 @@ class FlowVisual extends BaseConnection {
 			}
 			route = [stock.getFlowMountPos(bend), bend, position];
 		}
-		this.#setRoute(isStart ? route.reverse() : route);
+		this.#setRoute(isStart ? route.reverse() : route, null);
 		return true;
-	}
-
-	/**
-	 * Removes bends that are (almost) in line with their neighbors, e.g. after a bend is pulled back.
-	 * @param {Handle} movedHandle - nudged into line, rather than the points on the other side
-	 */
-	removeBendsInLine(movedHandle) {
-		this.path.removeShortSegments(8, this.handles.indexOf(movedHandle));
-		const lastBendIndex = this.path.points.length - 2;
-		this.#placedBends = this.#placedBends?.filter(index => index <= lastBendIndex);
-		this.#syncHandles();
 	}
 
 	/**
@@ -417,7 +428,6 @@ class FlowVisual extends BaseConnection {
 		const isStartInside = new_start_attach && isInLimits(minX, x, maxX) && isInLimits(minY, y, maxY);
 		this.#lastInside = isStartInside ? [x, y] : null;
 		this.#endOffsets.start = new_start_attach && !isStartInside ? translate([x, y], neg(new_start_attach.getPos())) : null;
-		this.#detectPlacedBends();
 		// needs to update Links a few times to follow along
 		for (let i = 0; i < 4; i++) Visuals.updateTwoPointers();
 	}
@@ -428,11 +438,13 @@ class FlowVisual extends BaseConnection {
 		this.#leftThrough = null;
 		this.#lastInside = null;
 		this.#endOffsets.end = new_end_attach ? translate(this.endHandle.getPos(), neg(new_end_attach.getPos())) : null;
-		this.#detectPlacedBends();
 		for (let i = 0; i < 4; i++) Visuals.updateTwoPointers();
 	}
+	/** Bends are not dragged on their own, so their handles stay hidden. Segments are dragged instead. */
 	#createBendHandle(index) {
-		return new Handle(this.id + ".bend" + index, [0,0], "bend", this)
+		const handle = new Handle(this.id + ".bend" + index, [0,0], "bend", this);
+		handle.setVisible(false);
+		return handle;
 	}
 	#syncHandles() {
 		const points = this.path.points
@@ -449,102 +461,31 @@ class FlowVisual extends BaseConnection {
 			this.valveIndex = lastSegmentIndex;
 			this.primitive.setAttribute("ValveIndex", this.valveIndex);
 		}
+		const middleSegmentCount = Math.max(0, points.length - 3);
+		while (this.#segmentHandles.length < middleSegmentCount) {
+			const handle = new Handle(this.id + ".segment" + this.#segmentHandles.length, [0, 0], "segment", this);
+			handle.makeSquare();
+			handle.setColor(this.color);
+			handle.setVisible(this.selected);
+			this.#segmentHandles.push(handle);
+		}
+		while (this.#segmentHandles.length > middleSegmentCount) {
+			this.#segmentHandles.pop()?.remove();
+		}
+		this.#placeSegmentHandles();
 	}
-	/**
-	 * Places a bend by hand, where the flow now ends if its last segment is straight, else at pos.
-	 * If the flow goes into a stock, its last bend is placed instead, if it has one.
-	 * The flow is kept as it is up to the bend, and is routed on from there when the end moves.
-	 * @param {Point} pos
-	 */
-	addBend(pos) {
+
+	/** Puts each segment handle in the middle of its segment, or beside the valve if that is there. */
+	#placeSegmentHandles() {
 		const points = this.path.points;
-		if (this.#routedInto) {
-			const lastBend = points.length - 2;
-			if (lastBend > 0 && !this.#placedBendIndices().includes(lastBend)) {
-				this.#placedBends = [...this.#placedBendIndices(), lastBend];
-			}
-			return;
-		}
-		const [[x0, y0], [x1, y1]] = points.slice(-2);
-		const isLastSegmentStraight = x0 === x1 || y0 === y1;
-		this.#placedBends = [...this.#placedBendIndices(), points.length - 1];
-		this.path.addBend(isLastSegmentStraight ? [x1, y1] : pos);
-		this.#syncHandles();
+		this.#segmentHandles.forEach((handle, i) => {
+			const index = i + 1;
+			const [[x0, y0], [x1, y1]] = [points[index], points[index + 1]];
+			const along = index === this.valveIndex ? 0.25 : 0.5;
+			handle.setPos([x0 + (x1 - x0) * along, y0 + (y1 - y0) * along]);
+			handle.update();
+		});
 	}
-
-	/**
-	 * Removes the last bend placed by hand, together with the route after it. The caller reroutes the end.
-	 */
-	removeLastBend() {
-		if (this.handles.length <= 2) return;
-		const placedBends = this.#placedBendIndices();
-		const lastPlaced = placedBends.at(-1);
-		if (lastPlaced === undefined) {
-			this.path.removeLastBend();
-		} else {
-			const points = this.path.points;
-			this.path = new OrthogonalPath([...points.slice(0, lastPlaced), points[points.length - 1]]);
-			this.#placedBends = placedBends.slice(0, -1);
-		}
-		this.#syncHandles();
-	}
-
-	/**
-	 * Where the bend that removeLastBend removes is, so the user can right click it to remove it.
-	 * @returns {Point}
-	 */
-	lastBendPos() {
-		const points = this.path.points;
-		return points[this.#placedBendIndices().at(-1) ?? points.length - 2];
-	}
-
-	/**
-	 * Routes the end on from the last bend placed by hand, keeping the flow as it is up to there.
-	 * It turns at the bend, and enters a stock as in dragEndTo, or reaches position from any direction.
-	 * @param {[number, number]} position - also where along its side to enter stock
-	 * @param {StockVisual} [stock] - the stock to enter, by default the one under position
-	 * @param {Side} [side] - the side to enter stock through, by default the one whose triangle position is on
-	 * @returns {boolean} false if the flow cannot be rerouted, and was left as it was
-	 */
-	#rerouteFromPlacedBend(position, stock, side) {
-		const points = this.path.points;
-		const bendIndex = /** @type {number} */ (this.#placedBendIndices().at(-1));
-		const kept = points.slice(0, bendIndex + 1);
-		const [[x0, y0], [x1, y1]] = kept.slice(-2);
-		/** @type {Side[]} */
-		const turns = x0 === x1 ? ["left", "right"] : ["top", "bottom"];
-		const bend = { minX: x1, maxX: x1, minY: y1, maxY: y1 };
-		const startStock = this.getStartAttach();
-		const target = stock ?? Visuals.attachablesAt(...position)
-			.find(visual => visual.type === "stock" && visual !== startStock && !visual.isSelected()) ?? null;
-		const obstacles = startStock && startStock !== target ? [startStock.getBoundRect()] : [];
-		const margin = FlowVisual.#routeMargin;
-		let route = null;
-		if (target) {
-			const targetRect = target.getBoundRect();
-			const targetSide = side ?? OrthogonalPath.sideAt(targetRect, position);
-			const toAt = OrthogonalPath.pointOnSide(targetRect, targetSide, position, stock ? 0 : FlowVisual.#middleSnap);
-			route = OrthogonalPath.route(bend, turns, targetRect, [targetSide], margin, { obstacles, toAt });
-		}
-		const isIntoTarget = route !== null;
-		if (!route && !stock) {
-			const [x, y] = position;
-			const point = { minX: x, maxX: x, minY: y, maxY: y };
-			route = OrthogonalPath.route(bend, turns, point, ["left", "right", "top", "bottom"], margin, { obstacles });
-		}
-		if (!route) {
-			return false;
-		}
-		this.path = new OrthogonalPath([...kept, ...route.slice(1)]);
-		this.#isRouteAdjusted = false;
-		this.#syncHandles();
-		this.#placeValveOnLongestSegment();
-		if (!stock) {
-			this.#routedInto = isIntoTarget ? target : null;
-		}
-		return true;
-	}
-
 	/**
 	 * @param {string} middlePointsString 
 	 * @returns {[number, number][]}
@@ -564,6 +505,10 @@ class FlowVisual extends BaseConnection {
 			this.path.addBend(point);
 		}
 		this.path.fitFirstAxisToPoints();
+		const adjustments = this.primitive.getAttribute("RouteAdjustments");
+		if (adjustments) {
+			this.#adjustments = JSON.parse(adjustments);
+		}
 		this.#syncHandles();
 	}
 
@@ -648,6 +593,7 @@ class FlowVisual extends BaseConnection {
 		this.variable.getElementsByClassName("highlight")[0].setAttribute("fill", color);
 		this.name_element.setAttribute("fill", color);
 		this.getHandles().map(anchor => anchor.setColor(color));
+		this.#segmentHandles.forEach(handle => handle.setColor(color));
 		// The icons are white while selected, and get their color back in unselect
 		if (!this.selected) {
 			this.icons.setColor(color);
@@ -736,6 +682,7 @@ class FlowVisual extends BaseConnection {
 		super.update();
 		// update anchors 
 		this.getHandles().map(anchor => anchor.updatePosition());
+		this.#placeSegmentHandles();
 
 		if (this.primitive && this.icons) {
 			const hasDefError = DefinitionError.has(this.primitive);
@@ -779,14 +726,32 @@ class FlowVisual extends BaseConnection {
 		this.arrowHeadPath.update();
 	}
 
+	clean() {
+		this.#segmentHandles.forEach(handle => handle.remove());
+		this.#segmentHandles = [];
+		super.clean();
+	}
+
+	/** @param {Handle} handleToSelect */
+	selectWithOnlyHandle(handleToSelect) {
+		super.selectWithOnlyHandle(handleToSelect);
+		this.#segmentHandles.filter(handle => handle !== handleToSelect).forEach(handle => handle.unselect());
+	}
+
 	unselect() {
 		super.unselect();
+		this.#segmentHandles.forEach(handle => handle.setVisible(false));
 		this.variable.getElementsByClassName("highlight")[0].setAttribute("visibility", "hidden");
 		this.icons.setColor(this.color);
 	}
 
 	select() {
 		super.select();
+		this.handles.slice(1, -1).forEach(handle => handle.setVisible(false));
+		this.#segmentHandles.forEach(handle => {
+			handle.select();
+			handle.setVisible(true);
+		});
 		this.variable.getElementsByClassName("highlight")[0].setAttribute("visibility", "visible");
 		this.icons.setColor("white");
 	}

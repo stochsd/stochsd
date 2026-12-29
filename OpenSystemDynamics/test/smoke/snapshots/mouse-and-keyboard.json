@@ -23,6 +23,7 @@
     "49.bend0",
     "49.bend1",
     "49.endHandle",
+    "49.segment0",
     "49.startHandle",
     "50",
     "50.control1Handle",
@@ -40,6 +41,7 @@
     "49.bend0",
     "49.bend1",
     "49.endHandle",
+    "49.segment0",
     "49.startHandle"
   ],
   "dragFlowEndAnchor": {

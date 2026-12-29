@@ -66,10 +66,10 @@
       null
     ]
   },
-  "bendPulledBack": {
+  "endBroughtInLine": {
     "anchors": [
       "51.startHandle:660,100",
-      "51.endHandle:660,250"
+      "51.endHandle:900,100"
     ],
     "attached": [
       null,

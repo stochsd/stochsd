@@ -105,12 +105,10 @@
       "valveIndex": 0
     }
   ],
-  "manualBend": {
+  "leftThroughBottom": {
     "points": [
       "100,119",
-      "100,200",
-      "288,200",
-      "288,350",
+      "100,350",
       "475,350"
     ],
     "attached": [
@@ -175,11 +173,7 @@
     {
       "points": [
         "100,119",
-        "100,200",
-        "287,200",
-        "287,350",
-        "331,350",
-        "331,250",
+        "100,250",
         "375,250"
       ],
       "attached": [
@@ -204,7 +198,7 @@
     ],
     "valveIndex": 2
   },
-  "bendDragged": {
+  "segmentDragged": {
     "points": [
       "100,81",
       "100,36",
@@ -219,13 +213,13 @@
     ],
     "valveIndex": 2
   },
-  "stockMovedWithDraggedBend": {
+  "stockMovedWithDraggedSegment": {
     "points": [
       "100,81",
       "100,36",
       "250,36",
-      "250,299",
-      "400,299",
+      "250,319",
+      "400,319",
       "400,289"
     ],
     "attached": [
@@ -234,7 +228,7 @@
     ],
     "valveIndex": 2
   },
-  "endDraggedAfterBendDragged": {
+  "endDraggedAfterSegmentDragged": {
     "points": [
       "100,81",
       "100,51",

@@ -1,6 +1,12 @@
 // @ts-check
 /** @typedef {"left" | "right" | "top" | "bottom"} Side */
 /** @typedef {{ minX: number, maxX: number, minY: number, maxY: number }} Rect */
+/**
+ * Where the user put a middle segment, within the range it can slide in: a fraction of that range,
+ * or, if the range is open on one side, how far from its closed end.
+ * @typedef {{ fraction?: number, offset?: number }} SegmentAdjustment
+ */
+/** @typedef {{ low: number, high: number, current: number }} SegmentRange */
 
 class OrthogonalPath {
 
@@ -66,67 +72,168 @@ class OrthogonalPath {
     addBend(point) {
         this.points.splice(-1, 0, point)
     }
-    removeLastBend() {
-        if (this.points.length <= 2) return;
-        
-        this.points.splice(-2, 1)
-    }
-
-    /**
-     * Removes bends where a segment has become shorter than minLength, e.g. when a bend is pulled back in line.
-     * An inner segment is removed together with both its ends, so its neighbors merge into one segment.
-     * The points around the removed ones are brought in line by nudging one of them,
-     * the one on the side of the moving point, so the other side stays put.
-     * @param {number} minLength
-     * @param {number} [movingIndex] index of the point being dragged, if any
-     */
-    removeShortSegments(minLength, movingIndex = -1) {
-        const moving = this.points[movingIndex];
-        let segmentIndex = this.#shortSegmentIndex(minLength);
-        while (segmentIndex !== -1) {
-            const isFirst = segmentIndex === 0;
-            const isLast = segmentIndex === this.points.length - 2;
-            // The segment at an end is removed by its bend alone, merging it into the next segment
-            const lower = isFirst ? 0 : segmentIndex - 1;
-            const removeCount = isFirst || isLast ? 1 : 2;
-            const upper = lower + removeCount + 1;
-            const mergedAxis = this.segmentAxis(isFirst ? 1 : lower);
-
-            const movingNow = this.points.indexOf(moving);
-            const nudgeLower = movingNow !== -1 && movingNow <= lower;
-            const [nudged, reference] = nudgeLower ? [lower, upper] : [upper, lower];
-            const coordinate = mergedAxis === "horizontal" ? 1 : 0;
-            this.points[nudged][coordinate] = this.points[reference][coordinate];
-
-            this.points.splice(lower + 1, removeCount);
-            if (isFirst) {
-                this.firstAxis = mergedAxis;
-            }
-            segmentIndex = this.#shortSegmentIndex(minLength);
-        }
-    }
-
-    /**
-     * @param {number} minLength
-     * @returns {number} index of the first segment shorter than minLength, or -1. A straight path has none.
-     */
-    #shortSegmentIndex(minLength) {
-        if (this.points.length <= 2) return -1;
-        for (let i = 0; i < this.points.length - 1; i++) {
-            const [[x0, y0], [x1, y1]] = [this.points[i], this.points[i + 1]];
-            if (Math.abs(x1 - x0) + Math.abs(y1 - y0) < minLength) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
     /**
      * @param {number} diffX
      * @param {number} diffY
      */
     translate(diffX, diffY) {
         this.points = this.points.map(([x, y]) => [x + diffX, y + diffY]);
+    }
+
+    /**
+     * The directions of the segments in order, e.g. "RDR" for right, down, right, and "0" for no length. Routes with the same directions
+     * have the same shape, so adjustments of one apply to the other.
+     * @param {Point[]} points
+     * @returns {string}
+     */
+    static shapeOf(points) {
+        return points.slice(1).map(([x, y], i) => {
+            const [px, py] = points[i];
+            if (x === px && y === py) {
+                return "0";
+            }
+            return x !== px ? (x > px ? "R" : "L") : (y > py ? "D" : "U");
+        }).join("");
+    }
+
+    /**
+     * Places the middle segments of a route, the ones not touching from or to. Each slides in the range where it
+     * keeps the route's shape and its distance to the rects. It goes where adjustments say, else halfway in its range,
+     * or margin from the rect if the range is open on one side. So it moves smoothly when the rects do.
+     * @param {Point[]} points
+     * @param {Rect} from @param {Rect} to @param {number} margin @param {Rect[]} obstacles
+     * @param {(SegmentAdjustment | null)[]} [adjustments] - by segment index
+     * @returns {Point[]}
+     */
+    static placeMiddleSegments(points, from, to, margin, obstacles, adjustments = []) {
+        let placed = points.map(([x, y]) => /** @type {Point} */([x, y]));
+        // A segment's range depends on where its neighbors are, so a second pass settles them
+        for (let pass = 0; pass < 2; pass++) {
+            for (let i = 1; i < placed.length - 2; i++) {
+                const range = this.segmentRange(placed, i, from, to, margin, obstacles);
+                if (range) {
+                    placed = this.withSegmentAt(placed, i, this.#positionInRange(range, adjustments[i] ?? null));
+                }
+            }
+        }
+        return placed;
+    }
+
+    /**
+     * Where a middle segment can slide to, keeping the route's shape and its distance to the rects.
+     * @param {Point[]} points
+     * @param {number} index - of the segment
+     * @param {Rect} from @param {Rect} to @param {number} margin @param {Rect[]} obstacles
+     * @returns {SegmentRange | null} null if it is not a middle segment, or already too close to a rect.
+     * low and high are infinite if it can slide on without end.
+     */
+    static segmentRange(points, index, from, to, margin, obstacles) {
+        if (index < 1 || index > points.length - 3) {
+            return null;
+        }
+        const dim = this.#segmentCoordinate(points, index);
+        const current = Math.round(points[index][dim]);
+        const shape = this.shapeOf(points);
+        const isValid = (/** @type {number} */ coordinate) => {
+            const moved = this.withSegmentAt(points, index, coordinate);
+            return this.shapeOf(moved) === shape && [index - 1, index, index + 1]
+                .every(k => this.#isSegmentClear(moved, k, from, to, margin, obstacles));
+        };
+        if (!isValid(current)) {
+            return null;
+        }
+        const limit = 3000;
+        let low = current;
+        while (low > current - limit && isValid(low - 1)) low--;
+        let high = current;
+        while (high < current + limit && isValid(high + 1)) high++;
+        return {
+            low: low === current - limit ? -Infinity : low,
+            high: high === current + limit ? Infinity : high,
+            current,
+        };
+    }
+
+    /**
+     * How a middle segment is placed within its range, to place it the same way when the rects move.
+     * @param {SegmentRange} range
+     * @returns {SegmentAdjustment | null}
+     */
+    static adjustmentInRange({ low, high, current }) {
+        if (isFinite(low) && isFinite(high)) {
+            return { fraction: high === low ? 0.5 : (current - low) / (high - low) };
+        }
+        if (isFinite(low) || isFinite(high)) {
+            return { offset: isFinite(low) ? current - low : high - current };
+        }
+        return null;
+    }
+
+    /**
+     * @param {SegmentRange} range
+     * @param {SegmentAdjustment | null} adjustment
+     * @returns {number}
+     */
+    static #positionInRange({ low, high, current }, adjustment) {
+        if (isFinite(low) && isFinite(high)) {
+            return Math.round(low + (adjustment?.fraction ?? 0.5) * (high - low));
+        }
+        const offset = Math.max(0, adjustment?.offset ?? 0);
+        if (isFinite(low)) {
+            return low + offset;
+        }
+        if (isFinite(high)) {
+            return high - offset;
+        }
+        return current;
+    }
+
+    /**
+     * The route with a segment moved sideways to coordinate, its neighbors stretching along.
+     * @param {Point[]} points
+     * @param {number} index - of the segment
+     * @param {number} coordinate
+     * @returns {Point[]}
+     */
+    static withSegmentAt(points, index, coordinate) {
+        const dim = this.#segmentCoordinate(points, index);
+        return points.map((point, i) => {
+            if (i !== index && i !== index + 1) {
+                return point;
+            }
+            /** @type {Point} */
+            const moved = [point[0], point[1]];
+            moved[dim] = coordinate;
+            return moved;
+        });
+    }
+
+    /**
+     * @param {Point[]} points
+     * @param {number} index - of a segment
+     * @returns {0 | 1} the coordinate the segment slides in: y for a horizontal segment, x for a vertical one
+     */
+    static #segmentCoordinate(points, index) {
+        return points[index][1] === points[index + 1][1] ? 1 : 0;
+    }
+
+    /**
+     * Whether a segment keeps margin from the rects, as #gridRoute requires. The first segment goes straight out of
+     * from, and the last straight into to, so they need no distance to the rect they touch, nor to the other one.
+     * @param {Point[]} points
+     * @param {number} index - of the segment
+     * @param {Rect} from @param {Rect} to @param {number} margin @param {Rect[]} obstacles
+     * @returns {boolean}
+     */
+    static #isSegmentClear(points, index, from, to, margin, obstacles) {
+        const p = points[index];
+        const q = points[index + 1];
+        const isFirst = index === 0;
+        const isLast = index === points.length - 2;
+        const clearance = isFirst || isLast ? 0 : margin;
+        const fromBlocked = !isFirst && this.#crosses(from, p, q, clearance);
+        const toBlocked = !isLast && this.#crosses(to, p, q, clearance);
+        return !fromBlocked && !toBlocked && !obstacles.some(rect => this.#crosses(rect, p, q, clearance));
     }
 
     /** @type {Record<Side, Point>} */

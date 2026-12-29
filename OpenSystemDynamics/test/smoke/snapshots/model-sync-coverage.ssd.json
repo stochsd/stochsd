@@ -9,6 +9,7 @@
     "49.bend0 | Handle |  | color=orange | pos=300,150",
     "49.bend1 | Handle |  | color=orange | pos=300,350",
     "49.endHandle | Handle |  | color=orange | pos=525,350",
+    "49.segment0 | Handle |  | color=orange | pos=300,250",
     "49.startHandle | Handle |  | color=orange | pos=175,150",
     "50 | LinkVisual | link | color=black | from=125.1,169 | to=147.3,330.2 | attached=44,46",
     "50.control1Handle | Handle |  | color=black | pos=42,232.5",
