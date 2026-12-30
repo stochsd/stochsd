@@ -23,8 +23,8 @@
   },
   "stockMovedBack": {
     "anchors": [
-      "48.startHandle:225,212",
-      "48.endHandle:475,212"
+      "48.startHandle:225,215",
+      "48.endHandle:475,215"
     ],
     "attached": [
       "44",
