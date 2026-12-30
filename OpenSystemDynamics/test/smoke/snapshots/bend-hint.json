@@ -1,0 +1,53 @@
+{
+  "onTheLine": {
+    "points": [
+      "125,104",
+      "250,104"
+    ],
+    "hint": {
+      "sign": "+",
+      "faintSegment": false
+    }
+  },
+  "belowTheStock": {
+    "points": [
+      "125,119",
+      "250,119"
+    ],
+    "hint": {
+      "sign": "+",
+      "faintSegment": true
+    }
+  },
+  "afterRightClick": {
+    "points": [
+      "125,119",
+      "252,119",
+      "252,182"
+    ],
+    "hint": {
+      "sign": "+",
+      "faintSegment": false
+    }
+  },
+  "nearTheLastBend": {
+    "points": [
+      "125,119",
+      "254,119",
+      "254,124"
+    ],
+    "hint": {
+      "sign": "−",
+      "faintSegment": false
+    }
+  },
+  "dropped": {
+    "points": [
+      "125,119",
+      "300,119",
+      "300,190"
+    ],
+    "hint": null
+  },
+  "errors": []
+}

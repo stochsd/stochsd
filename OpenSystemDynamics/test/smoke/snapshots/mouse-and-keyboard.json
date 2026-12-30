@@ -20,8 +20,6 @@
     "47",
     "48",
     "49",
-    "49.bend0",
-    "49.bend1",
     "49.endHandle",
     "49.startHandle",
     "50",
@@ -37,8 +35,6 @@
   ],
   "clickFlowValve": [
     "49",
-    "49.bend0",
-    "49.bend1",
     "49.endHandle",
     "49.startHandle"
   ],
@@ -49,7 +45,7 @@
     ],
     "flowEnd": [
       600,
-      350
+      219
     ],
     "endAttach": null
   },
@@ -63,7 +59,7 @@
       260
     ]
   ],
-  "ctrlA": 48,
+  "ctrlA": 47,
   "deleteAuxiliary": [
     null,
     "Default Display",
@@ -180,11 +176,11 @@
     "</mxGeometry>",
     "</mxCell>",
     "</Link>",
-    "<Flow name=\"Flow1\" Note=\"\" MiddlePoints=\"600,200 \" RotateName=\"0\" ValveIndex=\"0\" VariableSide=\"false\" FlowRate=\"5\" OnlyPositive=\"false\" TimeIndependent=\"false\" Color=\"black\" Units=\"Unitless\" MaxConstraintUsed=\"false\" MinConstraintUsed=\"false\" MaxConstraint=\"100\" MinConstraint=\"0\" ShowSlider=\"false\" SliderMax=\"100\" SliderMin=\"0\" SliderStep=\"\" id=\"49\" DefinitionError=\"{}\">",
+    "<Flow name=\"Flow1\" Note=\"\" MiddlePoints=\"\" RotateName=\"0\" ValveIndex=\"0\" VariableSide=\"false\" FlowRate=\"5\" OnlyPositive=\"false\" TimeIndependent=\"false\" Color=\"black\" Units=\"Unitless\" MaxConstraintUsed=\"false\" MinConstraintUsed=\"false\" MaxConstraint=\"100\" MinConstraint=\"0\" ShowSlider=\"false\" SliderMax=\"100\" SliderMin=\"0\" SliderStep=\"\" id=\"49\" DefinitionError=\"{}\">",
     "<mxCell parent=\"1\" source=\"44\" edge=\"1\" style=\"flow\">",
-    "<mxGeometry x=\"420.5\" y=\"275\" width=\"100\" height=\"100\" as=\"geometry\">",
-    "<mxPoint as=\"sourcePoint\" x=\"241\" y=\"200\"/>",
-    "<mxPoint as=\"targetPoint\" x=\"600\" y=\"350\"/>",
+    "<mxGeometry x=\"420.5\" y=\"219\" width=\"100\" height=\"100\" as=\"geometry\">",
+    "<mxPoint as=\"sourcePoint\" x=\"241\" y=\"219\"/>",
+    "<mxPoint as=\"targetPoint\" x=\"600\" y=\"219\"/>",
     "</mxGeometry>",
     "</mxCell>",
     "</Flow>",
