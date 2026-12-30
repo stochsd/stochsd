@@ -70,6 +70,21 @@ class OrthogonalPath {
     }
 
     /**
+     * Adds a bend just after the start. The segments after it keep their axes, so the first axis turns.
+     * @param {Point} point
+     */
+    addFirstBend(point) {
+        this.points.splice(1, 0, point);
+        this.firstAxis = this.firstAxis === "horizontal" ? "vertical" : "horizontal";
+    }
+    /** Removes the bend just after the start. The segments after it keep their axes, so the first axis turns. */
+    removeFirstBend() {
+        if (this.points.length <= 2) return;
+        this.points.splice(1, 1);
+        this.firstAxis = this.firstAxis === "horizontal" ? "vertical" : "horizontal";
+    }
+
+    /**
      * Removes bends where a segment has become shorter than minLength, e.g. when a bend is pulled back in line.
      * An inner segment is removed together with both its ends, so its neighbors merge into one segment.
      * The points around the removed ones are brought in line by nudging one of them,

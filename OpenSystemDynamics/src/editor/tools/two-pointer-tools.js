@@ -126,8 +126,8 @@ class FlowTool extends TwoPointerTool {
 		parent.update();
 		// update connecting links 
 		Visuals.connectionsAttachedTo(parent).forEach(conn => conn.update());
-		if (handleType === "end") {
-			BendHint.show(parent, [x, y]);
+		if (handleType === "start" || handleType === "end") {
+			BendHint.show(parent, mainHandle, [x, y]);
 		}
 	}
 	static createTwoPointer(x, y, name) {
@@ -142,13 +142,14 @@ class FlowTool extends TwoPointerTool {
 	}
 	static rightMouseDown(x, y) {
 		if (mouse.isLeftDown) {
-			// While the end of a flow is dragged, right clicking adds a bend there, or removes the last bend
+			// While the start or end of a flow is dragged, right clicking adds a bend there, or removes the bend next to it
 			const handle = Visuals.selectedHandle();
-			if (handle && handle.getParent().getType() === "flow" && handle.getHandleType() === "end") {
+			const handleType = handle?.getHandleType();
+			if (handle && handle.getParent().getType() === "flow" && (handleType === "start" || handleType === "end")) {
 				/** @type {FlowVisual} */
 				const flow = handle.getParent();
-				flow.addOrRemoveBend([x, y]);
-				BendHint.show(flow, [x, y]);
+				flow.addOrRemoveBend(handle, [x, y]);
+				BendHint.show(flow, handle, [x, y]);
 			}
 		} else {
 			// bugfix: unselect to not unattach on next empty click

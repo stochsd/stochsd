@@ -376,7 +376,7 @@ class AutoFlowVisual extends FlowVisual {
 	}
 
 	/** An automatic route has no bends added by hand, and none to remove */
-	bendAction(position) {
+	bendAction(handle, position) {
 		return null;
 	}
 

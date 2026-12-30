@@ -119,7 +119,7 @@ class MouseTool extends BaseTool {
 		}
 	}
 	/**
-	 * Right clicking while the end of a flow is dragged adds or removes a bend. Right clicking a selected flow that
+	 * Right clicking while the start or end of a flow is dragged adds or removes a bend. Right clicking a selected flow that
 	 * routes itself puts its route back the way it is automatically.
 	 */
 	static rightMouseDown(x, y) {
@@ -135,7 +135,7 @@ class MouseTool extends BaseTool {
 		const selectedHandle = Visuals.selectedHandle();
 		if (selectedHandle &&
 			selectedHandle.getParent().getType() === "flow" &&
-			selectedHandle.getHandleType() === "end") {
+			(selectedHandle.getHandleType() === "start" || selectedHandle.getHandleType() === "end")) {
 			FlowTool.rightMouseDown(x, y);
 		}
 	}

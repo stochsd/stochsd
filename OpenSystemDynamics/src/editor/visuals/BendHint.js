@@ -1,9 +1,9 @@
 // @ts-check
 /**
- * Shows, while the end of a flow is dragged, what right clicking does: a mouse with its right button filled and a
+ * Shows, while the start or end of a flow is dragged, what right clicking does: a mouse with its right button filled and a
  * + or − beside it, up and to the left of the cursor. That spot is free of the flow, whose last segment runs straight
  * through the cursor, and of the cursor's arrow, which points down to the right. If a new bend would take the flow off
- * the line it is held on, the segment it would start is shown faintly, from the end to the cursor.
+ * the line it is held on, the segment it would make is shown faintly, from that end to the cursor.
  */
 class BendHint {
 	/** @type {SVGGElement | null} */
@@ -15,21 +15,23 @@ class BendHint {
 	static #previewMinLength = 10;
 
 	/**
-	 * @param {FlowVisual} flow - whose end is dragged
+	 * @param {FlowVisual} flow
+	 * @param {Handle} handle - the start or end handle being dragged
 	 * @param {Point} cursor
 	 */
-	static show(flow, cursor) {
+	static show(flow, handle, cursor) {
 		BendHint.hide();
-		const action = flow.bendAction(cursor);
+		const action = flow.bendAction(handle, cursor);
 		if (!action) {
 			return;
 		}
 		const [x, y] = cursor;
 		/** @type {Element[]} */
 		const elements = [];
-		const preview = action === "add" ? BendHint.#previewSegment(flow, cursor) : null;
+		const isStart = handle === flow.startHandle;
+		const preview = action === "add" ? BendHint.#previewSegment(flow, isStart, cursor) : null;
 		if (preview) {
-			elements.push(BendHint.#faintSegment(preview, flow.color));
+			elements.push(BendHint.#faintSegment(preview, flow.color, !isStart));
 		}
 		elements.push(BendHint.#mouseIcon(x + BendHint.#mouseOffset[0], y + BendHint.#mouseOffset[1]));
 		elements.push(BendHint.#sign(x + BendHint.#signOffset[0], y + BendHint.#signOffset[1], action === "add" ? "+" : "−"));
@@ -43,44 +45,56 @@ class BendHint {
 	}
 
 	/**
-	 * The segment a bend added at the end would start, if the end is held on its line away from the cursor:
-	 * straight from the end, across its last segment, to the cursor's level.
+	 * The segment a bend added at the dragged end would make, if that end is held on its line away from the cursor:
+	 * straight from the end, across the segment next to it, to the cursor's level.
 	 * @param {FlowVisual} flow
+	 * @param {boolean} isStart - the start is dragged, else the end
 	 * @param {Point} cursor
-	 * @returns {[Point, Point] | null}
+	 * @returns {[Point, Point] | null} in the direction of the flow
 	 */
-	static #previewSegment(flow, cursor) {
+	static #previewSegment(flow, isStart, cursor) {
 		const points = flow.path.points;
-		const end = points[points.length - 1];
-		const isLastHorizontal = flow.path.segmentAxis(points.length - 2) === "horizontal";
+		const end = isStart ? points[0] : points[points.length - 1];
+		const isHorizontal = flow.path.segmentAxis(isStart ? 0 : points.length - 2) === "horizontal";
 		/** @type {Point} */
-		const corner = isLastHorizontal ? [end[0], cursor[1]] : [cursor[0], end[1]];
+		const corner = isHorizontal ? [end[0], cursor[1]] : [cursor[0], end[1]];
 		const length = Math.abs(corner[0] - end[0]) + Math.abs(corner[1] - end[1]);
-		return length >= BendHint.#previewMinLength ? [[end[0], end[1]], corner] : null;
+		if (length < BendHint.#previewMinLength) {
+			return null;
+		}
+		return isStart ? [corner, [end[0], end[1]]] : [[end[0], end[1]], corner];
 	}
 
 	/**
-	 * A faint flow segment with its arrow head and end handle, drawn the way FlowVisual draws a flow.
-	 * @param {[Point, Point]} segment
+	 * A faint flow segment with the handle of its dragged end, drawn the way FlowVisual draws a flow.
+	 * @param {[Point, Point]} segment - in the direction of the flow
 	 * @param {string} color
+	 * @param {boolean} isAtEnd - the segment ends the flow, so it has the arrow head and the handle at its end,
+	 * else the handle is at its start
 	 * @returns {SVGGElement}
 	 */
-	static #faintSegment([from, to], color) {
+	static #faintSegment([from, to], color, isAtEnd) {
 		const direction = /** @type {Point} */ ([from[0] - to[0], from[1] - to[1]]);
 		const length = Math.hypot(...direction);
 		/** @type {(amount: number) => Point} */
-		const shortened = amount => [to[0] + direction[0] / length * amount, to[1] + direction[1] / length * amount];
+		const shortened = amount => isAtEnd ? [to[0] + direction[0] / length * amount, to[1] + direction[1] / length * amount] : to;
 		const outerPath = SVG.widePath(5, color);
 		outerPath.setPoints([from, shortened(12)]);
 		outerPath.update();
 		const innerPath = SVG.widePath(3, "white");
 		innerPath.setPoints([from, shortened(8)]);
 		innerPath.update();
-		const arrowHead = SVG.arrowHead(color, "white");
-		arrowHead.setPosition(to, direction);
-		arrowHead.update();
-		const endHandle = SVG.circle(to[0], to[1], 5, color, "white");
-		const group = SVG.group([outerPath, innerPath, arrowHead, endHandle], undefined, "bend-hint-preview");
+		/** @type {Element[]} */
+		const elements = [outerPath, innerPath];
+		if (isAtEnd) {
+			const arrowHead = SVG.arrowHead(color, "white");
+			arrowHead.setPosition(to, direction);
+			arrowHead.update();
+			elements.push(arrowHead);
+		}
+		const [handleX, handleY] = isAtEnd ? to : from;
+		elements.push(SVG.circle(handleX, handleY, 5, color, "white"));
+		const group = SVG.group(elements, undefined, "bend-hint-preview");
 		group.setAttribute("opacity", "0.3");
 		return group;
 	}

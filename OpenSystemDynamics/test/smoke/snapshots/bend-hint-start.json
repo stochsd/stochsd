@@ -1,0 +1,68 @@
+{
+  "onTheLine": {
+    "points": [
+      "200,205",
+      "375,205"
+    ],
+    "valveIndex": 0,
+    "hint": {
+      "sign": "+",
+      "faintSegment": false
+    }
+  },
+  "belowTheStock": {
+    "points": [
+      "200,219",
+      "375,219"
+    ],
+    "valveIndex": 0,
+    "hint": {
+      "sign": "+",
+      "faintSegment": true
+    }
+  },
+  "afterRightClick": {
+    "points": [
+      "190,310",
+      "190,219",
+      "375,219"
+    ],
+    "valveIndex": 1,
+    "hint": {
+      "sign": "+",
+      "faintSegment": false
+    }
+  },
+  "nearTheBend": {
+    "points": [
+      "196,214",
+      "196,219",
+      "375,219"
+    ],
+    "valveIndex": 1,
+    "hint": {
+      "sign": "−",
+      "faintSegment": false
+    }
+  },
+  "afterRemovingTheBend": {
+    "points": [
+      "196,214",
+      "375,214"
+    ],
+    "valveIndex": 0,
+    "hint": {
+      "sign": "+",
+      "faintSegment": false
+    }
+  },
+  "dropped": {
+    "points": [
+      "150,202",
+      "375,202"
+    ],
+    "valveIndex": 0,
+    "hint": null
+  },
+  "errors": []
+}

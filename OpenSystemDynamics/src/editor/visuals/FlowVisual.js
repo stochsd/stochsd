@@ -82,38 +82,49 @@ class FlowVisual extends BaseConnection {
 	}
 
 	/**
-	 * What right clicking does while the end is dragged to position: adds a bend where the end is,
-	 * or removes the last bend if position is on it.
+	 * What right clicking does while the start or end is dragged to position: adds a bend where that end is,
+	 * or removes the bend next to it if position is on it.
+	 * @param {Handle} handle - the start or end handle being dragged
 	 * @param {[number, number]} position
-	 * @returns {"add" | "remove" | null} null if the end is on the start, with no bend to remove
+	 * @returns {"add" | "remove" | null} null if position is on the other end, with no bend to remove
 	 */
-	bendAction(position) {
-		const previous = this.handles[this.handles.length - 2];
-		if (distance(previous.getPos(), position) < FlowVisual.#bendRemoveDistance) {
+	bendAction(handle, position) {
+		const neighbor = handle === this.startHandle ? this.handles[1] : this.handles[this.handles.length - 2];
+		if (distance(neighbor.getPos(), position) < FlowVisual.#bendRemoveDistance) {
 			return this.handles.length > 2 ? "remove" : null;
 		}
 		return "add";
 	}
-	/** How close to the last bend the mouse must be for a right click to remove it */
+	/** How close to the bend next to the dragged end the mouse must be for a right click to remove it */
 	static #bendRemoveDistance = 10;
 
 	/**
-	 * Does the bendAction for position, while the end is dragged there.
+	 * Does the bendAction for position, while the start or end is dragged there.
+	 * @param {Handle} handle - the start or end handle being dragged
 	 * @param {[number, number]} position
 	 */
-	addOrRemoveBend(position) {
-		const action = this.bendAction(position);
+	addOrRemoveBend(handle, position) {
+		const isStart = handle === this.startHandle;
+		const action = this.bendAction(handle, position);
 		if (action === "remove") {
-			this.removeLastBend();
-			this.dragEndTo(this.endHandle, this.endHandle.getPos());
+			if (isStart) {
+				this.removeFirstBend();
+			} else {
+				this.removeLastBend();
+			}
+			this.dragEndTo(handle, handle.getPos());
 			this.update();
 		} else if (action === "add") {
 			// The end may be held on its line away from the mouse, so the bend goes where the end is, and the end
 			// then follows the mouse across the line
-			this.addBend(this.endHandle.getPos());
-			this.dragEndTo(this.endHandle, position);
+			if (isStart) {
+				this.addFirstBend(handle.getPos());
+			} else {
+				this.addBend(handle.getPos());
+			}
+			this.dragEndTo(handle, position);
 			this.update();
-			this.selectWithOnlyHandle(this.endHandle);
+			this.selectWithOnlyHandle(handle);
 		}
 	}
 
@@ -242,6 +253,24 @@ class FlowVisual extends BaseConnection {
 	removeLastBend() {
 		if (this.handles.length <= 2) return;
 		this.path.removeLastBend();
+		this._syncHandles();
+	}
+	/**
+	 * Adds a bend just after the start. The valve stays on the segment it is on, which is now one further along.
+	 * @param {[number, number]} pos
+	 */
+	addFirstBend(pos) {
+		this.path.addFirstBend(pos);
+		this.valveIndex += 1;
+		this.primitive.setAttribute("ValveIndex", this.valveIndex);
+		this._syncHandles();
+	}
+	/** Removes the bend just after the start. The valve stays on the segment it is on, which is now one earlier. */
+	removeFirstBend() {
+		if (this.handles.length <= 2) return;
+		this.path.removeFirstBend();
+		this.valveIndex = Math.max(0, this.valveIndex - 1);
+		this.primitive.setAttribute("ValveIndex", this.valveIndex);
 		this._syncHandles();
 	}
 

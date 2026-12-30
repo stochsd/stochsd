@@ -459,6 +459,68 @@ export const scenarios = [
 		},
 	},
 	{
+		// The start of a flow is bent the same way as the end: while it is dragged, right clicking adds a bend where it
+		// is, and near the bend next to it removes that bend. The valve stays on the segment it is on.
+		name: "bend-hint-start",
+		async run(page) {
+			await page.run(`
+				${clickTool("stock", 400, 200)}
+				setTimeUnits("Year");
+				$(".ui-dialog-content").each(function () { try { $(this).dialog("close"); } catch (e) { } });
+				ToolBox.setTool("flow", mouse.left);
+			`);
+			const [offsetX, offsetY] = await page.run(`const o = $(SVG.svgElement).offset(); return [o.left, o.top];`);
+			const at = (x, y) => [x + offsetX, y + offsetY];
+			const move = (x, y) => page.mouse("mouseMoved", ...at(x, y));
+			const rightClick = async (x, y) => {
+				await page.mouse("mousePressed", ...at(x, y), { button: "right" });
+				await page.mouse("mouseReleased", ...at(x, y), { button: "right" });
+			};
+			const flow = `Visuals.get(primitives("Flow")[0].id)`;
+			const state = () => page.run(`
+				const flow = ${flow};
+				const hint = document.querySelector("#svgplane .bend-hint");
+				return {
+					points: flow.getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
+					valveIndex: flow.valveIndex,
+					hint: hint ? {
+						sign: hint.querySelector(".bend-hint-sign").getAttribute("data-sign"),
+						faintSegment: hint.querySelector(".bend-hint-preview") !== null,
+					} : null,
+				};
+			`);
+			const steps = {};
+
+			// A flow from a cloud into the stock
+			await move(150, 200);
+			await page.mouse("mousePressed", ...at(150, 200));
+			await move(160, 200);
+			await move(300, 201);
+			await move(395, 202);
+			await page.mouse("mouseReleased", ...at(395, 202));
+			await page.click(...at(...await page.run(`return ${flow}.getValvePos()`)));
+			const start = await page.run(`return ${flow}.startHandle.getPos()`);
+			await move(...start);
+			await page.mouse("mousePressed", ...at(...start));
+			await move(start[0] - 5, start[1]);
+			await move(200, 205);
+			steps.onTheLine = await state();
+			await move(200, 300);
+			steps.belowTheStock = await state();
+			await rightClick(200, 300);
+			await move(190, 310);
+			steps.afterRightClick = await state();
+			await move(196, 214);
+			steps.nearTheBend = await state();
+			await rightClick(196, 214);
+			steps.afterRemovingTheBend = await state();
+			await move(150, 202);
+			await page.mouse("mouseReleased", ...at(150, 202));
+			steps.dropped = await state();
+			return steps;
+		},
+	},
+	{
 		// With flows routed automatically, turned on in the preferences.
 		// The middle segments of a flow sit halfway between the stocks, and follow smoothly when a stock moves.
 		// Dragging a corner moves the segments beside it. A middle segment keeps its place in between, also after
