@@ -181,6 +181,7 @@ function syncFlow(primitive) {
 		// Attach to object
 		connection.setEndAttach(getAttachedVisual(primitive.target));
 	}
+	connection.keepLoadedRoute();
 	connection.update();
 
 	connection.setName(getName(primitive));

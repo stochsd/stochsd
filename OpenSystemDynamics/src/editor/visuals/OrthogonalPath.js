@@ -241,8 +241,6 @@ class OrthogonalPath {
     static #bendCost = 40;
     /** How far off a straight line a point may be, and still be reached straight */
     static #pointSnap = 8;
-    /** How close to a corner of a rect a route may leave or enter it, so the arrow head stays within the side */
-    static #cornerInset = 7;
 
     /**
      * The side of rect whose triangle, between the rect's diagonals, holds point.
@@ -278,7 +276,7 @@ class OrthogonalPath {
     }
 
     /**
-     * The point on side of rect nearest to point, at least #cornerInset from the corners, rounded to whole pixels.
+     * The point on side of rect nearest to point, rounded to whole pixels.
      * It is the middle of the side if that is less than snap away.
      * @param {Rect} rect
      * @param {Side} side
@@ -289,7 +287,7 @@ class OrthogonalPath {
     static pointOnSide(rect, side, point, snap = 0) {
         const middle = this.#sideCenter(rect, side);
         const across = /** @type {0 | 1} */ (this.#outward[side][0] === 0 ? 0 : 1);
-        const [low, high] = this.#sideRange(rect, across);
+        const [low, high] = this.#range(rect, across);
         const along = Math.round(Math.min(high, Math.max(low, point[across])));
         /** @type {Point} */
         const result = [...middle];
@@ -359,18 +357,6 @@ class OrthogonalPath {
     }
 
     /**
-     * The range in dim of where a route may leave or enter rect, #cornerInset in from its corners.
-     * @param {Rect} rect
-     * @param {0 | 1} dim
-     * @returns {[number, number]}
-     */
-    static #sideRange(rect, dim) {
-        const [low, high] = this.#range(rect, dim);
-        const inset = Math.min(this.#cornerInset, (high - low) / 2);
-        return [low + inset, high - inset];
-    }
-
-    /**
      * Where a route leaves or enters rect through side, if at is on that side.
      * @param {Rect} rect
      * @param {Side} side
@@ -384,7 +370,7 @@ class OrthogonalPath {
         }
         const across = /** @type {0 | 1} */ (this.#outward[side][0] === 0 ? 0 : 1);
         const along = 1 - across;
-        const [low, high] = this.#sideRange(rect, across);
+        const [low, high] = this.#range(rect, across);
         const isOnSide = Math.abs(at[along] - middle[along]) <= 1 && low <= at[across] && at[across] <= high;
         if (!isOnSide) {
             return null;
@@ -433,8 +419,8 @@ class OrthogonalPath {
         if ((toEdge - fromEdge) * sign <= 0) {
             return null;
         }
-        const [fromLow, fromHigh] = this.#sideRange(from, across);
-        const [toLow, toHigh] = this.#sideRange(to, across);
+        const [fromLow, fromHigh] = this.#range(from, across);
+        const [toLow, toHigh] = this.#range(to, across);
         const snap = toLow === toHigh ? this.#pointSnap : 0;
         const low = Math.max(fromLow, toLow - snap);
         const high = Math.min(fromHigh, toHigh + snap);

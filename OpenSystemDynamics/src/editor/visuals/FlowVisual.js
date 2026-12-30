@@ -140,9 +140,13 @@ class FlowVisual extends BaseConnection {
 		// Go towards wanted for as long as the route keeps its shape
 		const shape = OrthogonalPath.shapeOf(points);
 		let coordinate = p[dim];
-		const step = Math.sign(wanted - coordinate);
-		while (coordinate !== wanted && OrthogonalPath.shapeOf(OrthogonalPath.withSegmentAt(points, index, coordinate + step)) === shape) {
-			coordinate += step;
+		while (coordinate !== wanted) {
+			// Whole pixels from here on, so it gets to wanted also from a coordinate that is not a whole number
+			const next = wanted > coordinate ? Math.min(wanted, Math.floor(coordinate) + 1) : Math.max(wanted, Math.ceil(coordinate) - 1);
+			if (OrthogonalPath.shapeOf(OrthogonalPath.withSegmentAt(points, index, next)) !== shape) {
+				break;
+			}
+			coordinate = next;
 		}
 		const moved = OrthogonalPath.withSegmentAt(points, index, coordinate);
 		this.path = new OrthogonalPath(moved);
@@ -533,6 +537,23 @@ class FlowVisual extends BaseConnection {
 			this.#adjustments = JSON.parse(adjustments);
 		}
 		this.#syncHandles();
+	}
+
+	/**
+	 * A flow from a model saved without RouteAdjustments, e.g. from StochSD 22, keeps its middle segments where they
+	 * are in between its stocks when they move, as if the user had put them there.
+	 */
+	keepLoadedRoute() {
+		if (this.primitive.getAttribute("RouteAdjustments") != null) {
+			return;
+		}
+		const points = this.path.points;
+		const { from, to } = this.#endRects();
+		const segments = points.slice(1).map((_, i) => {
+			const range = OrthogonalPath.segmentRange(points, i, from, to, FlowVisual.#routeMargin, []);
+			return range ? OrthogonalPath.adjustmentInRange(range) : null;
+		});
+		this.#adjustments = { shape: OrthogonalPath.shapeOf(points), segments };
 	}
 
 	getBoundRect() {
