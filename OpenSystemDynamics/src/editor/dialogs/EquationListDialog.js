@@ -48,7 +48,7 @@ class EquationListDialog extends jqDialog {
 		const specs = [
 			["Time Unit", getTimeUnits()],
 			["Start", getTimeStart()],
-			["Length", getTimeLength()],
+			["End", getTimeStart()+getTimeLength()],
 			["DT", getTimeStep()],
 			["Method", getAlgorithm() === "RK1" ? "Euler" : "RK4"]
 		];
