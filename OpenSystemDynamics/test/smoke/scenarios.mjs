@@ -214,7 +214,7 @@ export const scenarios = [
 			steps.rubberBandSelect = await selection();
 
 			await page.click(...toPage([650, 100]));
-			await page.click(...toPage([350, 220]));
+			await page.click(...toPage(await page.run(`return Visuals.get("${flowId}").getValvePos()`)));
 			steps.clickFlowValve = await selection();
 
 			const flowEnd = await positionOf(`${flowId}.endHandle`);
@@ -326,7 +326,7 @@ export const scenarios = [
 		},
 	},
 	{
-		// Drawing a flow with the mouse, right clicking while dragging to add bends
+		// Drawing a flow with the mouse between stocks routes it with bends
 		name: "flow-with-bends",
 		async run(page) {
 			await page.run(`
@@ -339,20 +339,14 @@ export const scenarios = [
 			const [offsetX, offsetY] = await page.run(`const o = $(SVG.svgElement).offset(); return [o.left, o.top];`);
 			const at = (x, y) => [x + offsetX, y + offsetY];
 			const move = (x, y) => page.mouse("mouseMoved", ...at(x, y));
-			const rightClick = async (x, y) => {
-				await page.mouse("mousePressed", ...at(x, y), { button: "right" });
-				await page.mouse("mouseReleased", ...at(x, y), { button: "right" });
-			};
 
 			await move(220, 200);
 			await page.mouse("mousePressed", ...at(220, 200));
 			await move(215, 200);
 			await move(300, 200);
 			await move(350, 200);
-			await rightClick(350, 200);
 			await move(350, 300);
 			await move(350, 400);
-			await rightClick(350, 400);
 			await move(420, 400);
 			await move(480, 400);
 			await page.mouse("mouseReleased", ...at(480, 400));
@@ -368,12 +362,14 @@ export const scenarios = [
 		},
 	},
 	{
-		// Right clicking close to the last bend while drawing a flow removes the bend again
-		name: "flow-remove-bend",
+		// The middle segments of a flow sit halfway between the stocks, and follow smoothly when a stock moves.
+		// Dragging a corner moves the segments beside it. A middle segment keeps its place in between, also after
+		// reloading, until the flow is right clicked. A corner beside a stock moves the end along the stock's side.
+		name: "flow-corner-drag",
 		async run(page) {
 			await page.run(`
-				${clickTool("stock", 200, 200)}
-				${clickTool("stock", 500, 400)}
+				${clickTool("stock", 120, 95)}
+				${clickTool("stock", 685, 157)}
 				setTimeUnits("Year");
 				$(".ui-dialog-content").each(function () { try { $(this).dialog("close"); } catch (e) { } });
 				ToolBox.setTool("flow", mouse.left);
@@ -381,36 +377,58 @@ export const scenarios = [
 			const [offsetX, offsetY] = await page.run(`const o = $(SVG.svgElement).offset(); return [o.left, o.top];`);
 			const at = (x, y) => [x + offsetX, y + offsetY];
 			const move = (x, y) => page.mouse("mouseMoved", ...at(x, y));
-			const rightClick = async (x, y) => {
-				await page.mouse("mousePressed", ...at(x, y), { button: "right" });
-				await page.mouse("mouseReleased", ...at(x, y), { button: "right" });
+			const drag = async points => {
+				await move(...points[0]);
+				await page.mouse("mousePressed", ...at(...points[0]));
+				for (const point of points.slice(1)) {
+					await move(...point);
+				}
+				await page.mouse("mouseReleased", ...at(...points.at(-1)));
 			};
-			const anchors = () => page.run(`
-				return Visuals.get(primitives("Flow")[0].id).getHandles().map(anchor => anchor.id + ":" + anchor.getPos().map(Math.round));
+			const flow = `Visuals.get(primitives("Flow")[0].id)`;
+			const flowState = () => page.run(`
+				const flow = ${flow};
+				return {
+					points: flow.getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
+					adjustments: flow.primitive.getAttribute("RouteAdjustments"),
+				};
 			`);
+			const clickValve = async () => page.click(...at(...await page.run(`return ${flow}.getValvePos()`)));
 			const steps = {};
 
-			await move(220, 200);
-			await page.mouse("mousePressed", ...at(220, 200));
-			await move(215, 200);
-			await move(350, 200);
-			await rightClick(350, 200);
-			await move(350, 300);
-			await rightClick(350, 300);
-			await move(420, 300);
-			steps.afterBend = await anchors();
-			await rightClick(352, 302);
-			steps.afterRemovingBend = await anchors();
-			steps.anchorVisualsLeft = await page.run(`return Visuals.handles().map(visual => visual.id).filter(id => id.startsWith(primitives("Flow")[0].id + ".")).sort()`);
-			steps.anchorElementsLeft = await page.run(`return $("#svgplane [node_id^='" + primitives("Flow")[0].id + ".']").length`);
-			await move(480, 400);
-			await page.mouse("mouseReleased", ...at(480, 400));
-			steps.final = await anchors();
+			await drag([[125, 95], [130, 95], [300, 95], [600, 230], [690, 170]]);
+			steps.drawn = await flowState();
+
+			await drag([[685, 157], [600, 157], [500, 157]]);
+			steps.stockMovedLeft = await flowState();
+
+			await clickValve();
+			const [x, y] = await page.run(`return ${flow}.handles[2].getPos()`);
+			await drag([[x, y], [x - 5, y], [200, y]]);
+			steps.cornerDragged = await flowState();
+
+			const [x1, y1] = await page.run(`return ${flow}.handles[1].getPos()`);
+			await drag([[x1, y1], [x1, y1 + 5], [x1, y1 + 100]]);
+			steps.cornerBesideStockDragged = await flowState();
+
+			await page.click(...at(650, 600));
+			await drag([[500, 157], [600, 157], [685, 157]]);
+			steps.stockMovedBack = await flowState();
+
+			await page.run(`UndoStack.storeState(); UndoStack.restoreCurrentState()`);
+			steps.afterReload = await flowState();
+
+			await clickValve();
+			const valve = await page.run(`return ${flow}.getValvePos()`);
+			await page.mouse("mousePressed", ...at(...valve), { button: "right" });
+			await page.mouse("mouseReleased", ...at(...valve), { button: "right" });
+			steps.rightClicked = await flowState();
 			return steps;
 		},
 	},
 	{
-		// Flows from a stock get a bend when needed, and a bend pulled back in line is removed
+		// Flows from a stock get a bend when needed	{
+		// Flows get a bend when needed, and go straight again when their end is brought back in line
 		name: "flow-auto-bend",
 		async run(page) {
 			await page.run(`
@@ -424,13 +442,12 @@ export const scenarios = [
 			const [offsetX, offsetY] = await page.run(`const o = $(SVG.svgElement).offset(); return [o.left, o.top];`);
 			const at = (x, y) => [x + offsetX, y + offsetY];
 			const move = (x, y) => page.mouse("mouseMoved", ...at(x, y));
-			const drag = async (points, whileDragging = async () => { }) => {
+			const drag = async points => {
 				await move(...points[0]);
 				await page.mouse("mousePressed", ...at(...points[0]));
 				for (const point of points.slice(1)) {
 					await move(...point);
 				}
-				await whileDragging();
 				await page.mouse("mouseReleased", ...at(...points.at(-1)));
 			};
 			const flowState = index => page.run(`
@@ -458,23 +475,90 @@ export const scenarios = [
 			await drag([[220, 400], [215, 400], [300, 450], [480, 550]]);
 			steps.bentBetweenStocks = await flowState(1);
 
-			// Dragging the end back beside the stock removes the bend
+			// Dragging the end back beside the stock keeps it leaving through the bottom, the side the mouse left through
 			await page.run(`ToolBox.setTool("flow", mouse.left);`);
 			await drag([[200, 410], [200, 412], [200, 430], [300, 500], [300, 405]]);
 			steps.endDraggedBack = await flowState(2);
 
-			// A bend dragged in line with its neighbor is removed when released
+			// Between clouds too
 			await page.run(`ToolBox.setTool("flow", mouse.left);`);
-			await drag([[650, 100], [660, 100], [850, 100]], async () => {
-				await page.mouse("mousePressed", ...at(850, 100), { button: "right" });
-				await page.mouse("mouseReleased", ...at(850, 100), { button: "right" });
-				await move(850, 250);
-			});
+			await drag([[650, 100], [660, 100], [850, 100], [850, 250]]);
 			steps.cloudFlowWithBend = await flowState(3);
 			// Selects the flow by its valve, so its handles can be dragged
-			await page.click(...at(755, 100));
-			await drag([[850, 100], [750, 100], [664, 100]]);
-			steps.bendPulledBack = await flowState(3);
+			await page.click(...at(...await page.run(`return Visuals.get(primitives("Flow")[3].id).getValvePos()`)));
+			await drag([[850, 250], [850, 200], [900, 104]]);
+			steps.endBroughtInLine = await flowState(3);
+			return steps;
+		},
+	},
+	{
+		// A flow dragged into a stock enters through the side whose triangle, between the stock's diagonals,
+		// is under the mouse. Moving the stock keeps that side, also after reloading. Segments moved by hand are kept.
+		name: "flow-into-stock-side",
+		async run(page) {
+			await page.run(`
+				${clickTool("stock", 100, 100)}
+				${clickTool("stock", 400, 250)}
+				setTimeUnits("Year");
+				$(".ui-dialog-content").each(function () { try { $(this).dialog("close"); } catch (e) { } });
+			`);
+			const [offsetX, offsetY] = await page.run(`const o = $(SVG.svgElement).offset(); return [o.left, o.top];`);
+			const at = (x, y) => [x + offsetX, y + offsetY];
+			const move = (x, y) => page.mouse("mouseMoved", ...at(x, y));
+			const drag = async points => {
+				await move(...points[0]);
+				await page.mouse("mousePressed", ...at(...points[0]));
+				for (const point of points.slice(1)) {
+					await move(...point);
+				}
+				await page.mouse("mouseReleased", ...at(...points.at(-1)));
+			};
+			const flowState = index => page.run(`
+				const flow = Visuals.get(primitives("Flow")[${index}].id);
+				return {
+					points: flow.getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
+					attached: [flow.getStartAttach()?.id ?? null, flow.getEndAttach()?.id ?? null],
+					valveIndex: flow.valveIndex,
+				};
+			`);
+			const steps = {};
+
+			const triangles = { top: [400, 236], left: [380, 250], bottom: [400, 264], right: [420, 250] };
+			for (const [side, point] of Object.entries(triangles)) {
+				await page.run(`ToolBox.setTool("flow", mouse.left);`);
+				await drag([[110, 100], [115, 100], [250, 150], point]);
+				steps[side] = await flowState(Object.keys(steps).length);
+			}
+
+			await drag([[400, 250], [450, 300], [500, 350]]);
+			steps.stockMoved = await Promise.all([0, 1, 2, 3].map(flowState));
+
+			await page.run(`ToolBox.setTool("flow", mouse.left);`);
+			await drag([[100, 110], [100, 115], [100, 200], [300, 200], [480, 350]]);
+			steps.leftThroughBottom = await flowState(4);
+
+			await page.run(`UndoStack.storeState(); UndoStack.restoreCurrentState()`);
+			await drag([[500, 350], [450, 300], [400, 250]]);
+			steps.stockMovedBackAfterReload = await Promise.all([0, 1, 2, 3, 4].map(flowState));
+
+			// The flow leaves through the side the mouse leaves the stock through, also when it is not the closest one
+			await page.run(`ToolBox.setTool("flow", mouse.left);`);
+			await drag([[100, 95], [100, 90], [100, 60], [200, 60], [400, 264]]);
+			steps.leftThroughTop = await flowState(5);
+
+			// A segment moved by dragging a corner keeps its place when a stock moves, and when an end is dragged
+			const flow5 = `Visuals.get(primitives("Flow")[5].id)`;
+			await page.click(...at(...await page.run(`return ${flow5}.getValvePos()`)));
+			const corner = await page.run(`return ${flow5}.handles[1].getPos()`);
+			await drag([corner, [corner[0], corner[1] - 5], [corner[0], corner[1] - 15]]);
+			steps.cornerDragged = await flowState(5);
+			await page.click(...at(650, 600));
+			await drag([[400, 250], [400, 260], [400, 270]]);
+			steps.stockMovedWithDraggedSegment = await flowState(5);
+			await page.click(...at(...await page.run(`return ${flow5}.getValvePos()`)));
+			const end = await page.run(`return ${flow5}.endHandle.getPos()`);
+			await drag([end, [end[0], end[1] - 5], [380, 270]]);
+			steps.endDraggedAfterSegmentDragged = await flowState(5);
 			return steps;
 		},
 	},

@@ -12,8 +12,9 @@
   "stockMovedDown": {
     "anchors": [
       "48.startHandle:225,200",
-      "48.bend0:500,200",
-      "48.endHandle:500,311"
+      "48.bend0:350,200",
+      "48.bend1:350,330",
+      "48.endHandle:475,330"
     ],
     "attached": [
       "44",
@@ -22,8 +23,8 @@
   },
   "stockMovedBack": {
     "anchors": [
-      "48.startHandle:225,215",
-      "48.endHandle:475,215"
+      "48.startHandle:225,212",
+      "48.endHandle:475,212"
     ],
     "attached": [
       "44",
@@ -33,8 +34,9 @@
   "bentBetweenStocks": {
     "anchors": [
       "49.startHandle:225,400",
-      "49.bend0:480,400",
-      "49.endHandle:480,531"
+      "49.bend0:350,400",
+      "49.bend1:350,550",
+      "49.endHandle:475,550"
     ],
     "attached": [
       "46",
@@ -43,7 +45,9 @@
   },
   "endDraggedBack": {
     "anchors": [
-      "50.startHandle:225,405",
+      "50.startHandle:200,419",
+      "50.bend0:200,449",
+      "50.bend1:300,449",
       "50.endHandle:300,405"
     ],
     "attached": [
@@ -62,10 +66,10 @@
       null
     ]
   },
-  "bendPulledBack": {
+  "endBroughtInLine": {
     "anchors": [
       "51.startHandle:660,100",
-      "51.endHandle:660,250"
+      "51.endHandle:900,100"
     ],
     "attached": [
       null,
