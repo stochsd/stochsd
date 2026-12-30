@@ -13,8 +13,6 @@ class FlowVisual extends BaseConnection {
 	 * @type {{ shape: string, segments: (SegmentAdjustment | null)[] }}
 	 */
 	#adjustments = { shape: "", segments: [] };
-	/** @type {Handle[]} - one for each middle segment, to drag it sideways */
-	#segmentHandles = [];
 	/** @type {StockVisual | null} - the stock the dragged end is routed into, to attach to when dropped */
 	#routedInto = null;
 	/** @type {Side | null} - the side of the other end's stock the mouse left through while dragging an end */
@@ -80,14 +78,29 @@ class FlowVisual extends BaseConnection {
 	}
 
 	/**
-	 * Slides a middle segment sideways to position, as far as it can go keeping the route's shape and its distance
-	 * to the stocks. Where it is put is kept when the stocks move, as part of the route's shape.
-	 * @param {Handle} handle - the segment's handle
+	 * Moves a corner to position by sliding the segments on each side of it sideways. A middle segment goes as far
+	 * as it can keeping the route's shape and its distance to the stocks, and where it is put is kept when the
+	 * stocks move, as part of the route's shape. A first or last segment moves its end along the stock's side.
+	 * @param {Handle} handle - the corner's handle
 	 * @param {[number, number]} position
 	 */
-	dragSegmentTo(handle, position) {
-		const index = this.#segmentHandles.indexOf(handle) + 1;
+	dragBendTo(handle, position) {
+		const corner = this.handles.indexOf(handle);
+		this.#moveSegmentTo(corner - 1, position);
+		this.#moveSegmentTo(corner, position);
+		this.#syncHandles();
+	}
+
+	/**
+	 * @param {number} index - the segment's index in the path
+	 * @param {[number, number]} position
+	 */
+	#moveSegmentTo(index, position) {
 		const points = this.path.points;
+		if (index === 0 || index === points.length - 2) {
+			this.#moveEndSegmentTo(index === 0, position);
+			return;
+		}
 		if (index < 1 || index > points.length - 3) {
 			return;
 		}
@@ -102,7 +115,41 @@ class FlowVisual extends BaseConnection {
 		segments[index] = range ? OrthogonalPath.adjustmentInRange({ ...range, current: coordinate }) : null;
 		this.#setAdjustments({ shape, segments });
 		this.path = new OrthogonalPath(moved);
-		this.#syncHandles();
+	}
+
+	/**
+	 * Slides the first or last segment sideways, moving its end along the side of its stock, as far as the stock
+	 * reaches and the route keeps its shape. An unattached end moves freely. Where the end is put is kept.
+	 * @param {boolean} isStart - the first segment, else the last
+	 * @param {[number, number]} position
+	 */
+	#moveEndSegmentTo(isStart, position) {
+		const points = this.path.points;
+		const index = isStart ? 0 : points.length - 2;
+		const [p, q] = [points[index], points[index + 1]];
+		if (p[0] === q[0] && p[1] === q[1]) {
+			return;
+		}
+		const dim = p[1] === q[1] ? 1 : 0;
+		const stock = isStart ? this.getStartAttach() : this.getEndAttach();
+		let wanted = Math.round(position[dim]);
+		if (stock) {
+			const rect = stock.getBoundRect();
+			wanted = OrthogonalPath.pointOnSide(rect, this.#currentSide(isStart, rect), position, FlowVisual.#middleSnap)[dim];
+		}
+		// Go towards wanted for as long as the route keeps its shape
+		const shape = OrthogonalPath.shapeOf(points);
+		let coordinate = p[dim];
+		const step = Math.sign(wanted - coordinate);
+		while (coordinate !== wanted && OrthogonalPath.shapeOf(OrthogonalPath.withSegmentAt(points, index, coordinate + step)) === shape) {
+			coordinate += step;
+		}
+		const moved = OrthogonalPath.withSegmentAt(points, index, coordinate);
+		this.path = new OrthogonalPath(moved);
+		const end = moved[isStart ? 0 : moved.length - 1];
+		if (stock) {
+			this.#endOffsets[isStart ? "start" : "end"] = translate(end, neg(stock.getPos()));
+		}
 	}
 
 	/** Puts the middle segments back where the automatic route has them. */
@@ -440,10 +487,9 @@ class FlowVisual extends BaseConnection {
 		this.#endOffsets.end = new_end_attach ? translate(this.endHandle.getPos(), neg(new_end_attach.getPos())) : null;
 		for (let i = 0; i < 4; i++) Visuals.updateTwoPointers();
 	}
-	/** Bends are not dragged on their own, so their handles stay hidden. Segments are dragged instead. */
 	#createBendHandle(index) {
 		const handle = new Handle(this.id + ".bend" + index, [0,0], "bend", this);
-		handle.setVisible(false);
+		handle.setVisible(this.selected);
 		return handle;
 	}
 	#syncHandles() {
@@ -461,31 +507,8 @@ class FlowVisual extends BaseConnection {
 			this.valveIndex = lastSegmentIndex;
 			this.primitive.setAttribute("ValveIndex", this.valveIndex);
 		}
-		const middleSegmentCount = Math.max(0, points.length - 3);
-		while (this.#segmentHandles.length < middleSegmentCount) {
-			const handle = new Handle(this.id + ".segment" + this.#segmentHandles.length, [0, 0], "segment", this);
-			handle.makeSquare();
-			handle.setColor(this.color);
-			handle.setVisible(this.selected);
-			this.#segmentHandles.push(handle);
-		}
-		while (this.#segmentHandles.length > middleSegmentCount) {
-			this.#segmentHandles.pop()?.remove();
-		}
-		this.#placeSegmentHandles();
 	}
 
-	/** Puts each segment handle in the middle of its segment, or beside the valve if that is there. */
-	#placeSegmentHandles() {
-		const points = this.path.points;
-		this.#segmentHandles.forEach((handle, i) => {
-			const index = i + 1;
-			const [[x0, y0], [x1, y1]] = [points[index], points[index + 1]];
-			const along = index === this.valveIndex ? 0.25 : 0.5;
-			handle.setPos([x0 + (x1 - x0) * along, y0 + (y1 - y0) * along]);
-			handle.update();
-		});
-	}
 	/**
 	 * @param {string} middlePointsString 
 	 * @returns {[number, number][]}
@@ -593,7 +616,6 @@ class FlowVisual extends BaseConnection {
 		this.variable.getElementsByClassName("highlight")[0].setAttribute("fill", color);
 		this.name_element.setAttribute("fill", color);
 		this.getHandles().map(anchor => anchor.setColor(color));
-		this.#segmentHandles.forEach(handle => handle.setColor(color));
 		// The icons are white while selected, and get their color back in unselect
 		if (!this.selected) {
 			this.icons.setColor(color);
@@ -682,7 +704,6 @@ class FlowVisual extends BaseConnection {
 		super.update();
 		// update anchors 
 		this.getHandles().map(anchor => anchor.updatePosition());
-		this.#placeSegmentHandles();
 
 		if (this.primitive && this.icons) {
 			const hasDefError = DefinitionError.has(this.primitive);
@@ -726,32 +747,14 @@ class FlowVisual extends BaseConnection {
 		this.arrowHeadPath.update();
 	}
 
-	clean() {
-		this.#segmentHandles.forEach(handle => handle.remove());
-		this.#segmentHandles = [];
-		super.clean();
-	}
-
-	/** @param {Handle} handleToSelect */
-	selectWithOnlyHandle(handleToSelect) {
-		super.selectWithOnlyHandle(handleToSelect);
-		this.#segmentHandles.filter(handle => handle !== handleToSelect).forEach(handle => handle.unselect());
-	}
-
 	unselect() {
 		super.unselect();
-		this.#segmentHandles.forEach(handle => handle.setVisible(false));
 		this.variable.getElementsByClassName("highlight")[0].setAttribute("visibility", "hidden");
 		this.icons.setColor(this.color);
 	}
 
 	select() {
 		super.select();
-		this.handles.slice(1, -1).forEach(handle => handle.setVisible(false));
-		this.#segmentHandles.forEach(handle => {
-			handle.select();
-			handle.setVisible(true);
-		});
 		this.variable.getElementsByClassName("highlight")[0].setAttribute("visibility", "visible");
 		this.icons.setColor("white");
 	}

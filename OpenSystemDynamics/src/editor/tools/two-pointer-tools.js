@@ -118,8 +118,8 @@ class FlowTool extends TwoPointerTool {
 		const parent = mainHandle.getParent();
 
 		const handleType = mainHandle.getHandleType();
-		if (handleType === "segment") {
-			parent.dragSegmentTo(mainHandle, [x, y]);
+		if (handleType === "bend") {
+			parent.dragBendTo(mainHandle, [x, y]);
 		} else if (handleType === "start" || handleType === "end") {
 			parent.dragEndTo(mainHandle, [x, y]);
 		}

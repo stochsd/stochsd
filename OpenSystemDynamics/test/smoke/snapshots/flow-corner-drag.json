@@ -1,0 +1,73 @@
+{
+  "drawn": {
+    "points": [
+      "145,95",
+      "403,95",
+      "403,206",
+      "690,206",
+      "690,176"
+    ],
+    "adjustments": null
+  },
+  "stockMovedLeft": {
+    "points": [
+      "145,95",
+      "310,95",
+      "310,206",
+      "505,206",
+      "505,176"
+    ],
+    "adjustments": null
+  },
+  "cornerDragged": {
+    "points": [
+      "145,95",
+      "200,95",
+      "200,206",
+      "505,206",
+      "505,176"
+    ],
+    "adjustments": "{\"shape\":\"RDRU\",\"segments\":[null,{\"fraction\":0.09259259259259259},{\"offset\":0}]}"
+  },
+  "cornerBesideStockDragged": {
+    "points": [
+      "145,107",
+      "200,107",
+      "200,206",
+      "505,206",
+      "505,176"
+    ],
+    "adjustments": "{\"shape\":\"RDRU\",\"segments\":[null,{\"fraction\":0.09259259259259259},{\"offset\":0}]}"
+  },
+  "stockMovedBack": {
+    "points": [
+      "145,107",
+      "217,107",
+      "217,206",
+      "690,206",
+      "690,176"
+    ],
+    "adjustments": "{\"shape\":\"RDRU\",\"segments\":[null,{\"fraction\":0.09259259259259259},{\"offset\":0}]}"
+  },
+  "afterReload": {
+    "points": [
+      "145,107",
+      "217,107",
+      "217,206",
+      "690,206",
+      "690,176"
+    ],
+    "adjustments": "{\"shape\":\"RDRU\",\"segments\":[null,{\"fraction\":0.09259259259259259},{\"offset\":0}]}"
+  },
+  "rightClicked": {
+    "points": [
+      "145,107",
+      "403,107",
+      "403,206",
+      "690,206",
+      "690,176"
+    ],
+    "adjustments": ""
+  },
+  "errors": []
+}

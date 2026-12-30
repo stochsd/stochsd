@@ -198,7 +198,7 @@
     ],
     "valveIndex": 2
   },
-  "segmentDragged": {
+  "cornerDragged": {
     "points": [
       "100,81",
       "100,36",

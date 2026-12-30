@@ -363,8 +363,9 @@ export const scenarios = [
 	},
 	{
 		// The middle segments of a flow sit halfway between the stocks, and follow smoothly when a stock moves.
-		// A segment dragged sideways keeps its place in between, also after reloading, until the flow is right clicked
-		name: "flow-segment-drag",
+		// Dragging a corner moves the segments beside it. A middle segment keeps its place in between, also after
+		// reloading, until the flow is right clicked. A corner beside a stock moves the end along the stock's side.
+		name: "flow-corner-drag",
 		async run(page) {
 			await page.run(`
 				${clickTool("stock", 120, 95)}
@@ -389,8 +390,6 @@ export const scenarios = [
 				const flow = ${flow};
 				return {
 					points: flow.getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
-					segmentHandles: Visuals.handles().filter(handle => handle.id.startsWith(flow.id + ".segment"))
-						.map(handle => handle.id + ":" + handle.getPos().map(Math.round)),
 					adjustments: flow.primitive.getAttribute("RouteAdjustments"),
 				};
 			`);
@@ -404,9 +403,13 @@ export const scenarios = [
 			steps.stockMovedLeft = await flowState();
 
 			await clickValve();
-			const [x, y] = await page.run(`return Visuals.getHandle(${flow}.id + ".segment0").getPos()`);
+			const [x, y] = await page.run(`return ${flow}.handles[2].getPos()`);
 			await drag([[x, y], [x - 5, y], [200, y]]);
-			steps.segmentDragged = await flowState();
+			steps.cornerDragged = await flowState();
+
+			const [x1, y1] = await page.run(`return ${flow}.handles[1].getPos()`);
+			await drag([[x1, y1], [x1, y1 + 5], [x1, y1 + 100]]);
+			steps.cornerBesideStockDragged = await flowState();
 
 			await page.click(...at(650, 600));
 			await drag([[500, 157], [600, 157], [685, 157]]);
@@ -543,12 +546,12 @@ export const scenarios = [
 			await drag([[100, 95], [100, 90], [100, 60], [200, 60], [400, 264]]);
 			steps.leftThroughTop = await flowState(5);
 
-			// A dragged segment keeps its place when a stock moves, and when an end is dragged
+			// A segment moved by dragging a corner keeps its place when a stock moves, and when an end is dragged
 			const flow5 = `Visuals.get(primitives("Flow")[5].id)`;
 			await page.click(...at(...await page.run(`return ${flow5}.getValvePos()`)));
-			const segment = await page.run(`return Visuals.getHandle(${flow5}.id + ".segment0").getPos()`);
-			await drag([segment, [segment[0], segment[1] - 5], [segment[0], segment[1] - 15]]);
-			steps.segmentDragged = await flowState(5);
+			const corner = await page.run(`return ${flow5}.handles[1].getPos()`);
+			await drag([corner, [corner[0], corner[1] - 5], [corner[0], corner[1] - 15]]);
+			steps.cornerDragged = await flowState(5);
 			await page.click(...at(650, 600));
 			await drag([[400, 250], [400, 260], [400, 270]]);
 			steps.stockMovedWithDraggedSegment = await flowState(5);
