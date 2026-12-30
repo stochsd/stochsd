@@ -1,0 +1,52 @@
+{
+  "drawing": {
+    "points": [
+      "125,102",
+      "300,102"
+    ],
+    "endCloudVisible": false,
+    "selected": [
+      "45",
+      "45.endHandle"
+    ]
+  },
+  "drawn": {
+    "points": [
+      "125,102",
+      "300,102"
+    ],
+    "endCloudVisible": true,
+    "selected": []
+  },
+  "cloudPressed": {
+    "points": [
+      "125,99",
+      "321,99"
+    ],
+    "endCloudVisible": true,
+    "selected": [
+      "45.endHandle"
+    ]
+  },
+  "draggedFromTheCloud": {
+    "points": [
+      "125,81",
+      "361,81"
+    ],
+    "endCloudVisible": false,
+    "selected": [
+      "45.endHandle"
+    ]
+  },
+  "dropped": {
+    "points": [
+      "125,81",
+      "361,81"
+    ],
+    "endCloudVisible": true,
+    "selected": [
+      "45.endHandle"
+    ]
+  },
+  "errors": []
+}

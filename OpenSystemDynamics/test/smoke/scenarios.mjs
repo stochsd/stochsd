@@ -521,6 +521,52 @@ export const scenarios = [
 		},
 	},
 	{
+		// The cloud of the end being dragged is hidden, so it does not draw the eye from the hint by the cursor.
+		// Pressing a cloud grabs the end it is on, which jumps to the mouse, rather than the whole flow.
+		name: "flow-cloud-grab",
+		async run(page) {
+			await page.run(`
+				${clickTool("stock", 100, 100)}
+				setTimeUnits("Year");
+				$(".ui-dialog-content").each(function () { try { $(this).dialog("close"); } catch (e) { } });
+				ToolBox.setTool("flow", mouse.left);
+			`);
+			const [offsetX, offsetY] = await page.run(`const o = $(SVG.svgElement).offset(); return [o.left, o.top];`);
+			const at = (x, y) => [x + offsetX, y + offsetY];
+			const move = (x, y) => page.mouse("mouseMoved", ...at(x, y));
+			const flow = `Visuals.get(primitives("Flow")[0].id)`;
+			const state = () => page.run(`
+				const flow = ${flow};
+				return {
+					points: flow.getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
+					endCloudVisible: flow.endCloud.visible,
+					selected: [...Visuals.all(), ...Visuals.handles()].filter(visual => visual.isSelected()).map(visual => visual.id).sort(),
+				};
+			`);
+			const steps = {};
+
+			await move(100, 100);
+			await page.mouse("mousePressed", ...at(100, 100));
+			await move(110, 100);
+			await move(300, 102);
+			steps.drawing = await state();
+			await page.mouse("mouseReleased", ...at(300, 102));
+			steps.drawn = await state();
+
+			// The cloud is right of the end; press it to the right of its middle, away from the end
+			const cloud = await page.run(`const r = ${flow}.endCloud.getBoundingClientRect(); return [r.left + r.width * 0.75, r.top + r.height / 2]`);
+			await page.mouse("mouseMoved", ...cloud);
+			await page.mouse("mousePressed", ...cloud);
+			steps.cloudPressed = await state();
+			await page.mouse("mouseMoved", cloud[0] + 20, cloud[1] - 10);
+			await page.mouse("mouseMoved", cloud[0] + 40, cloud[1] - 20);
+			steps.draggedFromTheCloud = await state();
+			await page.mouse("mouseReleased", cloud[0] + 40, cloud[1] - 20);
+			steps.dropped = await state();
+			return steps;
+		},
+	},
+	{
 		// With flows routed automatically, turned on in the preferences.
 		// The middle segments of a flow sit halfway between the stocks, and follow smoothly when a stock moves.
 		// Dragging a corner moves the segments beside it. A middle segment keeps its place in between, also after

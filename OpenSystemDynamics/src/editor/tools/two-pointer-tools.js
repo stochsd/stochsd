@@ -118,6 +118,9 @@ class FlowTool extends TwoPointerTool {
 		const parent = mainHandle.getParent();
 
 		const handleType = mainHandle.getHandleType();
+		if (handleType === "start" || handleType === "end") {
+			parent.setDraggedHandle(mainHandle);
+		}
 		if (handleType === "bend") {
 			parent.dragBendTo(mainHandle, [x, y]);
 		} else if (handleType === "start" || handleType === "end") {
@@ -175,6 +178,7 @@ class FlowTool extends TwoPointerTool {
 		const handle = Visuals.getHandle(node_id);
 		/** @type {FlowVisual} */
 		const flow = handle.getParent();
+		flow.setDraggedHandle(null);
 		if (handle.getHandleType() === "start" || handle.getHandleType() === "end") {
 			// An end routed into a stock sits on its edge, where attachHandle would not find it
 			const routedInto = flow.stockRoutedInto(handle);

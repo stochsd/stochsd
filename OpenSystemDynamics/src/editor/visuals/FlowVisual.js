@@ -8,6 +8,12 @@ class FlowVisual extends BaseConnection {
 	/** @type {StockVisual} */
 	_end_attach;
 	/**
+	 * The start or end handle being dragged, whose cloud is hidden meanwhile, so it does not draw the eye from the
+	 * BendHint by the cursor. Not a private field, as updateGraphics runs in the constructor before fields are set.
+	 * @type {Handle | null}
+	 */
+	_draggedHandle = null;
+	/**
 	 * A flow that is bent by hand, or one that routes itself if that is turned on in the preferences.
 	 * @param {string} id
 	 * @param {[number, number]} pos0
@@ -52,6 +58,30 @@ class FlowVisual extends BaseConnection {
 	}
 	getHandles() {
 		return this.handles;
+	}
+
+	/**
+	 * Pressing a cloud grabs the end it is on, which jumps to the mouse, rather than the whole flow.
+	 * @param {JQuery.MouseDownEvent} event
+	 */
+	onMouseDown(event) {
+		const handle = event.target === this.startCloud ? this.startHandle : event.target === this.endCloud ? this.endHandle : null;
+		if (!handle || event.which !== mouse.left) {
+			super.onMouseDown(event);
+			return;
+		}
+		handle.onMouseDown(event);
+		const offset = $(SVG.svgElement).offset();
+		this.dragEndTo(handle, [event.pageX - offset.left, event.pageY - offset.top]);
+		this.update();
+		Visuals.connectionsAttachedTo(this).forEach(conn => conn.update());
+	}
+
+	/**
+	 * @param {Handle | null} handle - the start or end handle being dragged, or null when it is dropped
+	 */
+	setDraggedHandle(handle) {
+		this._draggedHandle = handle;
 	}
 	getPreviousHandle(anchor_id) {
 		let anchors = this.getHandles();
@@ -489,13 +519,13 @@ class FlowVisual extends BaseConnection {
 
 	updateGraphics() {
 		let points = this.getHandles().map(anchor => anchor.getPos());
-		if (this.getStartAttach() == null) {
+		if (this.getStartAttach() == null && this._draggedHandle !== this.startHandle) {
 			this.startCloud.setVisibility(true);
 			this.startCloud.setPosition(points[0], points[1]);
 		} else {
 			this.startCloud.setVisibility(false);
 		}
-		if (this.getEndAttach() == null) {
+		if (this.getEndAttach() == null && this._draggedHandle !== this.endHandle) {
 			this.endCloud.setVisibility(true);
 			this.endCloud.setPosition(points[points.length - 1], points[points.length - 2]);
 		} else {
