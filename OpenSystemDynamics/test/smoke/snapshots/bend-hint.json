@@ -5,8 +5,7 @@
       "250,104"
     ],
     "hint": {
-      "sign": "+",
-      "faintSegment": false
+      "sign": "+"
     }
   },
   "belowTheStock": {
@@ -15,8 +14,7 @@
       "250,119"
     ],
     "hint": {
-      "sign": "+",
-      "faintSegment": true
+      "sign": "+"
     }
   },
   "afterRightClick": {
@@ -26,8 +24,7 @@
       "252,182"
     ],
     "hint": {
-      "sign": "+",
-      "faintSegment": false
+      "sign": "+"
     }
   },
   "nearTheLastBend": {
@@ -37,8 +34,7 @@
       "254,124"
     ],
     "hint": {
-      "sign": "−",
-      "faintSegment": false
+      "sign": "−"
     }
   },
   "dropped": {

@@ -411,8 +411,7 @@ export const scenarios = [
 	},
 	{
 		// While the end of a flow is dragged, a hint by the cursor shows what right clicking does: + adds a bend, and
-		// near the last bend − removes it. Where a new bend would take the flow off the line its end is held on, the
-		// segment it would start is shown faintly. The hint goes away when the end is dropped.
+		// near the last bend − removes it. The hint goes away when the end is dropped.
 		name: "bend-hint",
 		async run(page) {
 			await page.run(`
@@ -434,7 +433,6 @@ export const scenarios = [
 					points: Visuals.get(primitives("Flow")[0].id).getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
 					hint: hint ? {
 						sign: hint.querySelector(".bend-hint-sign").getAttribute("data-sign"),
-						faintSegment: hint.querySelector(".bend-hint-preview") !== null,
 					} : null,
 				};
 			`);
@@ -485,7 +483,6 @@ export const scenarios = [
 					valveIndex: flow.valveIndex,
 					hint: hint ? {
 						sign: hint.querySelector(".bend-hint-sign").getAttribute("data-sign"),
-						faintSegment: hint.querySelector(".bend-hint-preview") !== null,
 					} : null,
 				};
 			`);
