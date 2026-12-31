@@ -521,12 +521,13 @@ export const scenarios = [
 		},
 	},
 	{
-		// The cloud of the end being dragged is hidden, so it does not draw the eye from the hint by the cursor.
+		// The cloud of the end being dragged is hidden while over a stock, to show that it attaches there when dropped.
 		// Pressing a cloud grabs the end it is on, which jumps to the mouse, rather than the whole flow.
 		name: "flow-cloud-grab",
 		async run(page) {
 			await page.run(`
 				${clickTool("stock", 100, 100)}
+				${clickTool("stock", 400, 100)}
 				setTimeUnits("Year");
 				$(".ui-dialog-content").each(function () { try { $(this).dialog("close"); } catch (e) { } });
 				ToolBox.setTool("flow", mouse.left);
@@ -550,6 +551,10 @@ export const scenarios = [
 			await move(110, 100);
 			await move(300, 102);
 			steps.drawing = await state();
+			await move(400, 102);
+			steps.overStock = await state();
+			await move(300, 102);
+			steps.offStock = await state();
 			await page.mouse("mouseReleased", ...at(300, 102));
 			steps.drawn = await state();
 

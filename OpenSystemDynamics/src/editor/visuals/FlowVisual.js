@@ -8,8 +8,8 @@ class FlowVisual extends BaseConnection {
 	/** @type {StockVisual} */
 	_end_attach;
 	/**
-	 * The start or end handle being dragged, whose cloud is hidden meanwhile, so it does not draw the eye from the
-	 * BendHint by the cursor. Not a private field, as updateGraphics runs in the constructor before fields are set.
+	 * The start or end handle being dragged, whose cloud is hidden while it is over a stock, to show it attaches there
+	 * when dropped. Not a private field, as updateGraphics runs in the constructor before fields are set.
 	 * @type {Handle | null}
 	 */
 	_draggedHandle = null;
@@ -517,15 +517,28 @@ class FlowVisual extends BaseConnection {
 		findGhostsOfID(this.id).forEach(ghostId => Visuals.getOnePointer(ghostId)?.update());
 	}
 
+	/**
+	 * Whether handle is being dragged and is over a stock it attaches to when dropped, found as attachHandle does.
+	 * Not a private method, as updateGraphics runs in the constructor.
+	 * @param {Handle} handle - the start or end handle
+	 * @returns {boolean}
+	 */
+	_isDraggedOverStock(handle) {
+		if (this._draggedHandle !== handle) {
+			return false;
+		}
+		return Visuals.attachablesAt(...handle.getPos()).some(visual => !visual.isSelected() && visual.getType() === "stock");
+	}
+
 	updateGraphics() {
 		let points = this.getHandles().map(anchor => anchor.getPos());
-		if (this.getStartAttach() == null && this._draggedHandle !== this.startHandle) {
+		if (this.getStartAttach() == null && !this._isDraggedOverStock(this.startHandle)) {
 			this.startCloud.setVisibility(true);
 			this.startCloud.setPosition(points[0], points[1]);
 		} else {
 			this.startCloud.setVisibility(false);
 		}
-		if (this.getEndAttach() == null && this._draggedHandle !== this.endHandle) {
+		if (this.getEndAttach() == null && !this._isDraggedOverStock(this.endHandle)) {
 			this.endCloud.setVisibility(true);
 			this.endCloud.setPosition(points[points.length - 1], points[points.length - 2]);
 		} else {

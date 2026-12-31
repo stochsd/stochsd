@@ -4,10 +4,32 @@
       "125,102",
       "300,102"
     ],
+    "endCloudVisible": true,
+    "selected": [
+      "46",
+      "46.endHandle"
+    ]
+  },
+  "overStock": {
+    "points": [
+      "125,102",
+      "400,102"
+    ],
     "endCloudVisible": false,
     "selected": [
-      "45",
-      "45.endHandle"
+      "46",
+      "46.endHandle"
+    ]
+  },
+  "offStock": {
+    "points": [
+      "125,102",
+      "300,102"
+    ],
+    "endCloudVisible": true,
+    "selected": [
+      "46",
+      "46.endHandle"
     ]
   },
   "drawn": {
@@ -25,7 +47,7 @@
     ],
     "endCloudVisible": true,
     "selected": [
-      "45.endHandle"
+      "46.endHandle"
     ]
   },
   "draggedFromTheCloud": {
@@ -33,9 +55,9 @@
       "125,81",
       "361,81"
     ],
-    "endCloudVisible": false,
+    "endCloudVisible": true,
     "selected": [
-      "45.endHandle"
+      "46.endHandle"
     ]
   },
   "dropped": {
@@ -45,7 +67,7 @@
     ],
     "endCloudVisible": true,
     "selected": [
-      "45.endHandle"
+      "46.endHandle"
     ]
   },
   "errors": []
