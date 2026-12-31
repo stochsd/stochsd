@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * Shows, while the start or end of a flow is dragged, what right clicking does: a mouse with its right button filled and a
- * + or − beside it, up and to the left of the cursor. That spot is free of the flow, whose last segment runs straight
+ * Shows, while the start or end of a flow is dragged, what right clicking does: a mouse with its left button held and its
+ * right button clicking, and a + or − beside it, up and to the left of the cursor. That spot is free of the flow, whose last segment runs straight
  * through the cursor, and of the cursor's arrow, which points down to the right. If a new bend would take the flow off
  * the line it is held on, the segment it would make is shown faintly, from that end to the cursor.
  */
@@ -100,16 +100,37 @@ class BendHint {
 	}
 
 	/**
-	 * A mouse with its right button filled, with its top left corner at (x, y).
+	 * A mouse with its left button held down and its right button clicking, with its top left corner at (x, y).
 	 * @param {number} x
 	 * @param {number} y
 	 * @returns {SVGGElement}
 	 */
 	static #mouseIcon(x, y) {
 		const body = SVG.path("M1,8 A7,7 0 0 1 15,8 V15 A7,7 0 0 1 1,15 Z", "black", "white", "", { "stroke-width": "1.3" });
-		const rightButton = SVG.path("M8,1 A7,7 0 0 1 15,8 H8 Z", "none", "black", "");
+		const leftButton = SVG.path("M8,1 A7,7 0 0 0 1,8 H8 Z", "none", "black", "");
 		const divider = SVG.path("M8,1 V8 M1,8 H15", "black", "none", "", { "stroke-width": "1.3" });
-		return SVG.group([body, rightButton, divider], `translate(${x},${y}) scale(0.8)`);
+		const rightButton = SVG.path("M8,1 A7,7 0 0 1 15,8 H8 Z", "none", "black", "");
+		// Keeps the two filled buttons apart
+		const gap = SVG.path("M8,1.7 V7.4", "white", "none", "", { "stroke-width": "1.4" });
+		const rightClick = SVG.group([rightButton, gap, BendHint.#clicking()], undefined, "bend-hint-right-click");
+		return SVG.group([body, leftButton, divider, rightClick], `translate(${x},${y}) scale(0.8)`);
+	}
+
+	/**
+	 * Shows the element it is put in for the last 0.3 s of every second. It is timed from when the page loaded, not from
+	 * when it is added, so it runs on evenly though the hint is drawn anew on every mouse move.
+	 * @returns {SVGElement}
+	 */
+	static #clicking() {
+		const animate = document.createElementNS("http://www.w3.org/2000/svg", "animate");
+		const attributes = {
+			attributeName: "visibility", values: "hidden;visible", keyTimes: "0;0.7",
+			calcMode: "discrete", dur: "1s", repeatCount: "indefinite",
+		};
+		for (const [name, value] of Object.entries(attributes)) {
+			animate.setAttribute(name, value);
+		}
+		return animate;
 	}
 
 	/**
