@@ -23,22 +23,22 @@ class Preferences {
 			category: "TimeUnit",
 			default: true,
 			type: "boolean",
-			title: "Prompt TimeUnitDialog on Startup",
-			description: "Controls if the TimeUnitDialog is shown on startup."
+			title: "Show Time Unit Dialog at Startup",
+			description: "Controls whether the Time Unit dialog is shown at startup."
 		},
 		"forceTimeUnit": {
 			category: "TimeUnit",
 			default: true,
 			type: "boolean",
-			title: "Force TimeUnit",
-			description: "Controls if a TimeUnit must be set in order to edit."
+			title: "Require Time Unit",
+			description: "Controls whether a time unit must be set before the model can be edited."
 		},
 		"showFunctionHelper": {
 			category: "DefinitionEditor",
 			default: false,
 			type: "boolean",
 			title: "Show Function Helper",
-			description: "Show help in DefinitionEditor depending on cursor position. (Experimental feature)",
+			description: "Show help in Definition Editor depending on cursor position. (Experimental feature)",
 			image: "./graphics/showArgumentHelper.png",
 		},
 		"showConverterPlotPreview": {
@@ -46,7 +46,7 @@ class Preferences {
 			default: true,
 			type: "boolean",
 			title: "Show Converter Plot Preview",
-			description: "Show Converter Plot Preview while editing converter values.",
+			description: "Show a plot of the converter's values while editing them.",
 			image: {
 				on: "./graphics/showConverterPlotPreviewOn.png",
 				off: "./graphics/showConverterPlotPreviewOff.png"
@@ -57,7 +57,7 @@ class Preferences {
 			default: true,
 			type: "boolean",
 			title: "Limit Simulation Steps",
-			description: "Limit simulations to at most 10<sup>5</sup> time steps."
+			description: "Prevent simulations of more than 10<sup>5</sup> time steps, which may be slow."
 		},
 		"showFlowHint": {
 			category: "Flow",
