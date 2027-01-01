@@ -135,7 +135,7 @@ class BendHint {
 		const inside = SVG.path(`M${outline.join(" L")}`, "none", "white", "");
 		// Each side is a line of its own, so that the dashes start anew at every corner
 		const sides = outline.slice(1).map((corner, index) => `M${outline[index]} L${corner}`);
-		const dashes = SVG.path(sides.join(" "), color, "none", "", { "stroke-width": "1.3", "stroke-dasharray": "4,1" });
+		const dashes = SVG.path(sides.join(" "), color, "none", "", { "stroke-width": "1.3", "stroke-dasharray": "4,2" });
 		const arrow = SVG.group([inside, dashes], `translate(${x},${y}) rotate(${angle})`, "bend-hint-arrow");
 		arrow.setAttribute("data-action", action);
 		return arrow;
