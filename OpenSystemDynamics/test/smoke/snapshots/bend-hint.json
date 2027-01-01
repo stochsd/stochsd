@@ -1,0 +1,74 @@
+{
+  "onTheLine": {
+    "points": [
+      "125,104",
+      "250,104"
+    ],
+    "hint": {
+      "action": "add",
+      "arrow": "translate(297,104) rotate(0)"
+    }
+  },
+  "bentOnTheLine": {
+    "points": [
+      "125,104",
+      "250,104",
+      "250,104"
+    ],
+    "hint": {
+      "action": "remove",
+      "arrow": "translate(250,159) rotate(0)"
+    }
+  },
+  "bendRemovedAgain": {
+    "points": [
+      "125,104",
+      "250,104"
+    ],
+    "hint": {
+      "action": "add",
+      "arrow": "translate(297,104) rotate(0)"
+    }
+  },
+  "belowTheStock": {
+    "points": [
+      "125,119",
+      "250,119"
+    ],
+    "hint": {
+      "action": "add",
+      "arrow": "translate(297,119) rotate(0)"
+    }
+  },
+  "afterRightClick": {
+    "points": [
+      "125,119",
+      "252,119",
+      "252,182"
+    ],
+    "hint": {
+      "action": "add",
+      "arrow": "translate(252,241) rotate(90)"
+    }
+  },
+  "nearTheLastBend": {
+    "points": [
+      "125,119",
+      "254,119",
+      "254,124"
+    ],
+    "hint": {
+      "action": "remove",
+      "arrow": "translate(254,179) rotate(0)"
+    }
+  },
+  "dropped": {
+    "points": [
+      "125,119",
+      "300,119",
+      "300,190"
+    ],
+    "hint": null
+  },
+  "errors": []
+}

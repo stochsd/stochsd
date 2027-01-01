@@ -2,8 +2,10 @@
     display: flex;
     max-height: calc(80vh - 10rem);
 }
+/* A fixed width, as the selected category is bold and wider */
 .preference-categories {
     flex-shrink: 0;
+    width: 160px;
     border-right: 1px solid #ddd;
     padding: 0.5em 0;
     overflow-y: auto;
@@ -21,8 +23,13 @@
     outline: 2px solid #08f;
     outline-offset: -1px;
 }
+/* The same width for every category, so the dialog does not resize when another is shown */
 .preferences {
     overflow-y: auto;
+    width: 500px;
+}
+.preferences .preference img {
+    max-width: 100%;
 }
 .preferences .preference {
     padding: 0.75em 1.5em;

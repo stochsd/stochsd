@@ -326,7 +326,7 @@ export const scenarios = [
 		},
 	},
 	{
-		// Drawing a flow with the mouse between stocks routes it with bends
+		// Drawing a flow with the mouse, right clicking while dragging to add bends
 		name: "flow-with-bends",
 		async run(page) {
 			await page.run(`
@@ -339,14 +339,20 @@ export const scenarios = [
 			const [offsetX, offsetY] = await page.run(`const o = $(SVG.svgElement).offset(); return [o.left, o.top];`);
 			const at = (x, y) => [x + offsetX, y + offsetY];
 			const move = (x, y) => page.mouse("mouseMoved", ...at(x, y));
+			const rightClick = async (x, y) => {
+				await page.mouse("mousePressed", ...at(x, y), { button: "right" });
+				await page.mouse("mouseReleased", ...at(x, y), { button: "right" });
+			};
 
 			await move(220, 200);
 			await page.mouse("mousePressed", ...at(220, 200));
 			await move(215, 200);
 			await move(300, 200);
 			await move(350, 200);
+			await rightClick(350, 200);
 			await move(350, 300);
 			await move(350, 400);
+			await rightClick(350, 400);
 			await move(420, 400);
 			await move(480, 400);
 			await page.mouse("mouseReleased", ...at(480, 400));
@@ -362,12 +368,238 @@ export const scenarios = [
 		},
 	},
 	{
+		// Right clicking close to the last bend while drawing a flow removes the bend again
+		name: "flow-remove-bend",
+		async run(page) {
+			await page.run(`
+				${clickTool("stock", 200, 200)}
+				${clickTool("stock", 500, 400)}
+				setTimeUnits("Year");
+				$(".ui-dialog-content").each(function () { try { $(this).dialog("close"); } catch (e) { } });
+				ToolBox.setTool("flow", mouse.left);
+			`);
+			const [offsetX, offsetY] = await page.run(`const o = $(SVG.svgElement).offset(); return [o.left, o.top];`);
+			const at = (x, y) => [x + offsetX, y + offsetY];
+			const move = (x, y) => page.mouse("mouseMoved", ...at(x, y));
+			const rightClick = async (x, y) => {
+				await page.mouse("mousePressed", ...at(x, y), { button: "right" });
+				await page.mouse("mouseReleased", ...at(x, y), { button: "right" });
+			};
+			const anchors = () => page.run(`
+				return Visuals.get(primitives("Flow")[0].id).getHandles().map(anchor => anchor.id + ":" + anchor.getPos().map(Math.round));
+			`);
+			const steps = {};
+
+			await move(220, 200);
+			await page.mouse("mousePressed", ...at(220, 200));
+			await move(215, 200);
+			await move(350, 200);
+			await rightClick(350, 200);
+			await move(350, 300);
+			await rightClick(350, 300);
+			await move(420, 300);
+			steps.afterBend = await anchors();
+			await rightClick(352, 302);
+			steps.afterRemovingBend = await anchors();
+			steps.anchorVisualsLeft = await page.run(`return Visuals.handles().map(visual => visual.id).filter(id => id.startsWith(primitives("Flow")[0].id + ".")).sort()`);
+			steps.anchorElementsLeft = await page.run(`return $("#svgplane [node_id^='" + primitives("Flow")[0].id + ".']").length`);
+			await move(480, 400);
+			await page.mouse("mouseReleased", ...at(480, 400));
+			steps.final = await anchors();
+			return steps;
+		},
+	},
+	{
+		// While the end of a flow is dragged, a hint in place of its cloud shows what right clicking does: an arrow that
+		// splits to both sides where it adds a bend, and near the last bend one that goes straight on, where it removes
+		// that bend. The hint goes away when the end is dropped.
+		name: "bend-hint",
+		async run(page) {
+			await page.run(`
+				${clickTool("stock", 100, 100)}
+				setTimeUnits("Year");
+				$(".ui-dialog-content").each(function () { try { $(this).dialog("close"); } catch (e) { } });
+				ToolBox.setTool("flow", mouse.left);
+			`);
+			const [offsetX, offsetY] = await page.run(`const o = $(SVG.svgElement).offset(); return [o.left, o.top];`);
+			const at = (x, y) => [x + offsetX, y + offsetY];
+			const move = (x, y) => page.mouse("mouseMoved", ...at(x, y));
+			const rightClick = async (x, y) => {
+				await page.mouse("mousePressed", ...at(x, y), { button: "right" });
+				await page.mouse("mouseReleased", ...at(x, y), { button: "right" });
+			};
+			const state = () => page.run(`
+				const hint = document.querySelector("#svgplane .bend-hint");
+				return {
+					points: Visuals.get(primitives("Flow")[0].id).getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
+					hint: hint ? {
+						action: hint.querySelector(".bend-hint-arrow").getAttribute("data-action"),
+						arrow: hint.querySelector(".bend-hint-arrow").getAttribute("transform"),
+					} : null,
+				};
+			`);
+			const steps = {};
+
+			await move(100, 100);
+			await page.mouse("mousePressed", ...at(100, 100));
+			await move(110, 100);
+			await move(250, 104);
+			steps.onTheLine = await state();
+			// A bend added with the mouse on the line leaves the end on the bend, where right clicking again removes it
+			await rightClick(250, 104);
+			steps.bentOnTheLine = await state();
+			await rightClick(250, 104);
+			steps.bendRemovedAgain = await state();
+			await move(250, 180);
+			steps.belowTheStock = await state();
+			await rightClick(250, 180);
+			await move(252, 182);
+			steps.afterRightClick = await state();
+			await move(254, 124);
+			steps.nearTheLastBend = await state();
+			await move(300, 190);
+			await page.mouse("mouseReleased", ...at(300, 190));
+			steps.dropped = await state();
+			return steps;
+		},
+	},
+	{
+		// The start of a flow is bent the same way as the end: while it is dragged, right clicking adds a bend where it
+		// is, and near the bend next to it removes that bend. The valve stays on the segment it is on.
+		name: "bend-hint-start",
+		async run(page) {
+			await page.run(`
+				${clickTool("stock", 400, 200)}
+				setTimeUnits("Year");
+				$(".ui-dialog-content").each(function () { try { $(this).dialog("close"); } catch (e) { } });
+				ToolBox.setTool("flow", mouse.left);
+			`);
+			const [offsetX, offsetY] = await page.run(`const o = $(SVG.svgElement).offset(); return [o.left, o.top];`);
+			const at = (x, y) => [x + offsetX, y + offsetY];
+			const move = (x, y) => page.mouse("mouseMoved", ...at(x, y));
+			const rightClick = async (x, y) => {
+				await page.mouse("mousePressed", ...at(x, y), { button: "right" });
+				await page.mouse("mouseReleased", ...at(x, y), { button: "right" });
+			};
+			const flow = `Visuals.get(primitives("Flow")[0].id)`;
+			const state = () => page.run(`
+				const flow = ${flow};
+				const hint = document.querySelector("#svgplane .bend-hint");
+				return {
+					points: flow.getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
+					valveIndex: flow.valveIndex,
+					hint: hint ? {
+						action: hint.querySelector(".bend-hint-arrow").getAttribute("data-action"),
+						arrow: hint.querySelector(".bend-hint-arrow").getAttribute("transform"),
+					} : null,
+				};
+			`);
+			const steps = {};
+
+			// A flow from a cloud into the stock
+			await move(150, 200);
+			await page.mouse("mousePressed", ...at(150, 200));
+			await move(160, 200);
+			await move(300, 201);
+			await move(395, 202);
+			await page.mouse("mouseReleased", ...at(395, 202));
+			await page.click(...at(...await page.run(`return ${flow}.getValvePos()`)));
+			const start = await page.run(`return ${flow}.startHandle.getPos()`);
+			await move(...start);
+			await page.mouse("mousePressed", ...at(...start));
+			await move(start[0] - 5, start[1]);
+			await move(200, 205);
+			steps.onTheLine = await state();
+			await move(200, 300);
+			steps.belowTheStock = await state();
+			await rightClick(200, 300);
+			await move(190, 310);
+			steps.afterRightClick = await state();
+			await move(196, 214);
+			steps.nearTheBend = await state();
+			await rightClick(196, 214);
+			steps.afterRemovingTheBend = await state();
+			await move(150, 202);
+			await page.mouse("mouseReleased", ...at(150, 202));
+			steps.dropped = await state();
+			return steps;
+		},
+	},
+	{
+		// The cloud of the end being dragged is hidden, as the bend hint is in its place. Over a stock the hint is hidden
+		// too, to show that the end attaches there when dropped.
+		// Pressing a cloud grabs the end it is on, which jumps to the mouse, rather than the whole flow.
+		name: "flow-cloud-grab",
+		async run(page) {
+			await page.run(`
+				${clickTool("stock", 100, 100)}
+				${clickTool("stock", 400, 100)}
+				setTimeUnits("Year");
+				$(".ui-dialog-content").each(function () { try { $(this).dialog("close"); } catch (e) { } });
+				ToolBox.setTool("flow", mouse.left);
+			`);
+			const [offsetX, offsetY] = await page.run(`const o = $(SVG.svgElement).offset(); return [o.left, o.top];`);
+			const at = (x, y) => [x + offsetX, y + offsetY];
+			const move = (x, y) => page.mouse("mouseMoved", ...at(x, y));
+			const flow = `Visuals.get(primitives("Flow")[0].id)`;
+			const state = () => page.run(`
+				const flow = ${flow};
+				return {
+					points: flow.getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
+					endCloudVisible: flow.endCloud.visible,
+					hintVisible: document.querySelector("#svgplane .bend-hint") !== null,
+					selected: [...Visuals.all(), ...Visuals.handles()].filter(visual => visual.isSelected()).map(visual => visual.id).sort(),
+				};
+			`);
+			const steps = {};
+
+			await move(100, 100);
+			await page.mouse("mousePressed", ...at(100, 100));
+			await move(110, 100);
+			await move(300, 102);
+			steps.drawing = await state();
+			await move(400, 102);
+			steps.overStock = await state();
+			await move(300, 102);
+			steps.offStock = await state();
+			await page.mouse("mouseReleased", ...at(300, 102));
+			steps.drawn = await state();
+
+			// The cloud is right of the end; press it to the right of its middle, away from the end
+			const cloud = await page.run(`const r = ${flow}.endCloud.getBoundingClientRect(); return [r.left + r.width * 0.75, r.top + r.height / 2]`);
+			await page.mouse("mouseMoved", ...cloud);
+			await page.mouse("mousePressed", ...cloud);
+			steps.cloudPressed = await state();
+			await page.mouse("mouseMoved", cloud[0] + 20, cloud[1] - 10);
+			await page.mouse("mouseMoved", cloud[0] + 40, cloud[1] - 20);
+			steps.draggedFromTheCloud = await state();
+			await page.mouse("mouseReleased", cloud[0] + 40, cloud[1] - 20);
+			steps.dropped = await state();
+
+			// With the hint turned off in the preferences, the cloud stays while dragging, except over a stock
+			await page.run(`Preferences.set("showFlowHint", false)`);
+			const end = await page.run(`return ${flow}.endHandle.getPos()`);
+			await move(...end);
+			await page.mouse("mousePressed", ...at(...end));
+			await move(320, 100);
+			await move(300, 102);
+			steps.withoutHint = await state();
+			await move(400, 102);
+			steps.withoutHintOverStock = await state();
+			await page.mouse("mouseReleased", ...at(400, 102));
+			steps.attachedWithoutHint = await state();
+			return steps;
+		},
+	},
+	{
+		// With flows routed automatically, turned on in the preferences.
 		// The middle segments of a flow sit halfway between the stocks, and follow smoothly when a stock moves.
 		// Dragging a corner moves the segments beside it. A middle segment keeps its place in between, also after
 		// reloading, until the flow is right clicked. A corner beside a stock moves the end along the stock's side.
 		name: "flow-corner-drag",
 		async run(page) {
 			await page.run(`
+				Preferences.set("autoRouteFlows", true);
 				${clickTool("stock", 120, 95)}
 				${clickTool("stock", 685, 157)}
 				setTimeUnits("Year");
@@ -428,10 +660,12 @@ export const scenarios = [
 	},
 	{
 		// Flows from a stock get a bend when needed	{
+		// With flows routed automatically, turned on in the preferences.
 		// Flows get a bend when needed, and go straight again when their end is brought back in line
 		name: "flow-auto-bend",
 		async run(page) {
 			await page.run(`
+				Preferences.set("autoRouteFlows", true);
 				${clickTool("stock", 200, 200)}
 				${clickTool("stock", 500, 210)}
 				${clickTool("stock", 200, 400)}
@@ -492,11 +726,13 @@ export const scenarios = [
 		},
 	},
 	{
+		// With flows routed automatically, turned on in the preferences.
 		// A flow dragged into a stock enters through the side whose triangle, between the stock's diagonals,
 		// is under the mouse. Moving the stock keeps that side, also after reloading. Segments moved by hand are kept.
 		name: "flow-into-stock-side",
 		async run(page) {
 			await page.run(`
+				Preferences.set("autoRouteFlows", true);
 				${clickTool("stock", 100, 100)}
 				${clickTool("stock", 400, 250)}
 				setTimeUnits("Year");

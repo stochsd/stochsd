@@ -19,7 +19,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Keep only useful tool-buttons enabled.
 - Crash Recover Dialog on undo/redo crash.
 - Group Preferences into Categories.
-- Flows from a stock automatically get a bend when needed, also when a stock is moved, and bends pulled back in line are removed.
+- While dragging the start or end of a flow, a hint in place of its cloud shows that right clicking lets it move sideways, by adding a bend or removing the one next to it. The hint can be turned off in the preferences. The start can now be bent too.
+- Bends pulled back in line are removed.
+- Experimental preference to route flows automatically between stocks.
 
 ### Changed
 - Ghost does not have own color, it's just following original.

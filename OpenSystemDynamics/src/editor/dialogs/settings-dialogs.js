@@ -135,13 +135,18 @@ class PreferencesDialog extends jqDialog {
 	}
 	makeApply() {
 		const preferences = Preferences.getAll()
+		let needsRestart = false
 		Preferences.getKeys().forEach(key => {
 			const info = Preferences.getInfo(key)
 			const element = $(this.dialogContent).find("#preference-" + key)
 			const value = info.type == "boolean" ? element.is(":checked") : undefined
+			if (info.needsRestart && value !== preferences[key])
+				needsRestart = true
 			preferences[key] = value
 		})
 		Preferences.store(preferences)
+		if (needsRestart)
+			preserveRestart()
 	}
 }
 

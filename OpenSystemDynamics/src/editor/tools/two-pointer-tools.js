@@ -118,6 +118,9 @@ class FlowTool extends TwoPointerTool {
 		const parent = mainHandle.getParent();
 
 		const handleType = mainHandle.getHandleType();
+		if (handleType === "start" || handleType === "end") {
+			parent.setDraggedHandle(mainHandle);
+		}
 		if (handleType === "bend") {
 			parent.dragBendTo(mainHandle, [x, y]);
 		} else if (handleType === "start" || handleType === "end") {
@@ -126,19 +129,32 @@ class FlowTool extends TwoPointerTool {
 		parent.update();
 		// update connecting links 
 		Visuals.connectionsAttachedTo(parent).forEach(conn => conn.update());
+		if (handleType === "start" || handleType === "end") {
+			BendHint.show(parent, mainHandle, [x, y]);
+		}
 	}
 	static createTwoPointer(x, y, name) {
 		this.primitive = createConnector(name, "Flow", null, null);
 		setNonNegative(this.primitive, false); 			// What does this do?
 
-		this.current_connection = new FlowVisual(this.primitive.id, [x, y], [x + 1, y + 1]);
+		this.current_connection = FlowVisual.create(this.primitive.id, [x, y], [x + 1, y + 1]);
 		this.current_connection.name_pos = Number(this.primitive.getAttribute("RotateName"));
 
 		this.current_connection.selectWithOnlyHandle(this.current_connection.endHandle);
 		this.current_connection.updateNamePosition();
 	}
 	static rightMouseDown(x, y) {
-		if (!mouse.isLeftDown) {
+		if (mouse.isLeftDown) {
+			// While the start or end of a flow is dragged, right clicking adds a bend there, or removes the bend next to it
+			const handle = Visuals.selectedHandle();
+			const handleType = handle?.getHandleType();
+			if (handle && handle.getParent().getType() === "flow" && (handleType === "start" || handleType === "end")) {
+				/** @type {FlowVisual} */
+				const flow = handle.getParent();
+				flow.addOrRemoveBend(handle, [x, y]);
+				BendHint.show(flow, handle, [x, y]);
+			}
+		} else {
 			// bugfix: unselect to not unattach on next empty click
 			Visuals.unselectAll();
 			ToolBox.setTool("mouse");
@@ -158,22 +174,23 @@ class FlowTool extends TwoPointerTool {
 		}
 	}
 	static mouseUpSingleHandle(x, y, shiftKey, node_id) {
+		BendHint.hide();
 		const handle = Visuals.getHandle(node_id);
 		/** @type {FlowVisual} */
 		const flow = handle.getParent();
-		if (handle.getHandleType() !== "start" && handle.getHandleType() !== "end") {
-			flow.update();
-			return;
+		flow.setDraggedHandle(null);
+		if (handle.getHandleType() === "start" || handle.getHandleType() === "end") {
+			// An end routed into a stock sits on its edge, where attachHandle would not find it
+			const routedInto = flow.stockRoutedInto(handle);
+			if (routedInto && handle.getHandleType() === "start") {
+				flow.setStartAttach(routedInto);
+			} else if (routedInto) {
+				flow.setEndAttach(routedInto);
+			} else {
+				attachHandle(handle);
+			}
 		}
-		// An end routed into a stock sits on its edge, where attachHandle would not find it
-		const routedInto = flow.stockRoutedInto(handle);
-		if (routedInto && handle.getHandleType() === "start") {
-			flow.setStartAttach(routedInto);
-		} else if (routedInto) {
-			flow.setEndAttach(routedInto);
-		} else {
-			attachHandle(handle);
-		}
+		flow.removeBendsInLine(handle);
 		flow.update();
 	}
 	static getType() {

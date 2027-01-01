@@ -1,0 +1,114 @@
+{
+  "drawing": {
+    "points": [
+      "125,102",
+      "300,102"
+    ],
+    "endCloudVisible": false,
+    "hintVisible": true,
+    "selected": [
+      "46",
+      "46.endHandle"
+    ]
+  },
+  "overStock": {
+    "points": [
+      "125,102",
+      "400,102"
+    ],
+    "endCloudVisible": false,
+    "hintVisible": false,
+    "selected": [
+      "46",
+      "46.endHandle"
+    ]
+  },
+  "offStock": {
+    "points": [
+      "125,102",
+      "300,102"
+    ],
+    "endCloudVisible": false,
+    "hintVisible": true,
+    "selected": [
+      "46",
+      "46.endHandle"
+    ]
+  },
+  "drawn": {
+    "points": [
+      "125,102",
+      "300,102"
+    ],
+    "endCloudVisible": true,
+    "hintVisible": false,
+    "selected": []
+  },
+  "cloudPressed": {
+    "points": [
+      "125,99",
+      "321,99"
+    ],
+    "endCloudVisible": true,
+    "hintVisible": false,
+    "selected": [
+      "46.endHandle"
+    ]
+  },
+  "draggedFromTheCloud": {
+    "points": [
+      "125,81",
+      "361,81"
+    ],
+    "endCloudVisible": false,
+    "hintVisible": true,
+    "selected": [
+      "46.endHandle"
+    ]
+  },
+  "dropped": {
+    "points": [
+      "125,81",
+      "361,81"
+    ],
+    "endCloudVisible": true,
+    "hintVisible": false,
+    "selected": [
+      "46.endHandle"
+    ]
+  },
+  "withoutHint": {
+    "points": [
+      "125,102",
+      "300,102"
+    ],
+    "endCloudVisible": true,
+    "hintVisible": false,
+    "selected": [
+      "46.endHandle"
+    ]
+  },
+  "withoutHintOverStock": {
+    "points": [
+      "125,102",
+      "400,102"
+    ],
+    "endCloudVisible": false,
+    "hintVisible": false,
+    "selected": [
+      "46.endHandle"
+    ]
+  },
+  "attachedWithoutHint": {
+    "points": [
+      "125,102",
+      "375,102"
+    ],
+    "endCloudVisible": false,
+    "hintVisible": false,
+    "selected": [
+      "46.endHandle"
+    ]
+  },
+  "errors": []
+}

@@ -1,4 +1,4 @@
-/** @typedef {"TimeUnit" | "DefinitionEditor" | "ConverterEditor" | "Simulation"} PreferenceCategory */
+/** @typedef {"TimeUnit" | "DefinitionEditor" | "ConverterEditor" | "Simulation" | "Flow"} PreferenceCategory */
 
 /** @typedef {string | { on: string, off: string }} PreferenceImage - One image, or one image per checkbox state */
 
@@ -10,6 +10,7 @@
  * @property {string} title
  * @property {string} description
  * @property {PreferenceImage} [image]
+ * @property {boolean} [needsRestart] - Changing it restarts StochSD, keeping the model, for it to take effect.
  */
 
 /** @typedef {keyof typeof Preferences.template} PreferenceKey */
@@ -57,6 +58,25 @@ class Preferences {
 			type: "boolean",
 			title: "Limit Simulation Steps",
 			description: "Limit simulations to at most 10<sup>5</sup> time steps."
+		},
+		"showFlowHint": {
+			category: "Flow",
+			default: true,
+			type: "boolean",
+			title: "Show Flow Hint (Manual Bending Only)",
+			description: "While dragging the start or end of a flow, show that right clicking lets it move sideways. Only for flows bent by hand, not when flows are routed automatically.",
+			image: {
+				on: "./graphics/showFlowHintOn.gif",
+				off: "./graphics/showFlowHintOff.gif"
+			}
+		},
+		"autoRouteFlows": {
+			category: "Flow",
+			default: false,
+			type: "boolean",
+			needsRestart: true,
+			title: "Route Flows Automatically (Experimental)",
+			description: "Flows find their own way between stocks, instead of being bent by right clicking while dragging their end. StochSD restarts, keeping the model, when this is changed."
 		}
 		// primitiveFontSize
 		// showArgumentHelper

@@ -162,7 +162,7 @@ function syncFlow(primitive) {
 	let source_pos = getSourcePosition(primitive);
 	let target_pos = getTargetPosition(primitive);
 
-	let connection = new FlowVisual(primitive.id, source_pos, target_pos);
+	let connection = FlowVisual.create(primitive.id, source_pos, target_pos);
 
 	connection.name_pos = Number(primitive.getAttribute("RotateName"));
 	connection.updateNamePosition();
