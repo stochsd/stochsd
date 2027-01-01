@@ -434,7 +434,7 @@ export const scenarios = [
 					points: Visuals.get(primitives("Flow")[0].id).getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
 					hint: hint ? {
 						action: hint.querySelector(".bend-hint-arrow").getAttribute("data-action"),
-						direction: hint.querySelector(".bend-hint-arrow").getAttribute("data-direction"),
+						arrow: hint.querySelector(".bend-hint-arrow").getAttribute("transform"),
 					} : null,
 				};
 			`);
@@ -445,6 +445,11 @@ export const scenarios = [
 			await move(110, 100);
 			await move(250, 104);
 			steps.onTheLine = await state();
+			// A bend added with the mouse on the line leaves the end on the bend, where right clicking again removes it
+			await rightClick(250, 104);
+			steps.bentOnTheLine = await state();
+			await rightClick(250, 104);
+			steps.bendRemovedAgain = await state();
 			await move(250, 180);
 			steps.belowTheStock = await state();
 			await rightClick(250, 180);
@@ -485,7 +490,7 @@ export const scenarios = [
 					valveIndex: flow.valveIndex,
 					hint: hint ? {
 						action: hint.querySelector(".bend-hint-arrow").getAttribute("data-action"),
-						direction: hint.querySelector(".bend-hint-arrow").getAttribute("data-direction"),
+						arrow: hint.querySelector(".bend-hint-arrow").getAttribute("transform"),
 					} : null,
 				};
 			`);
@@ -570,6 +575,19 @@ export const scenarios = [
 			steps.draggedFromTheCloud = await state();
 			await page.mouse("mouseReleased", cloud[0] + 40, cloud[1] - 20);
 			steps.dropped = await state();
+
+			// With the hint turned off in the preferences, the cloud stays while dragging, except over a stock
+			await page.run(`Preferences.set("showFlowHint", false)`);
+			const end = await page.run(`return ${flow}.endHandle.getPos()`);
+			await move(...end);
+			await page.mouse("mousePressed", ...at(...end));
+			await move(320, 100);
+			await move(300, 102);
+			steps.withoutHint = await state();
+			await move(400, 102);
+			steps.withoutHintOverStock = await state();
+			await page.mouse("mouseReleased", ...at(400, 102));
+			steps.attachedWithoutHint = await state();
 			return steps;
 		},
 	},

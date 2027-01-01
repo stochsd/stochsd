@@ -59,6 +59,17 @@ class Preferences {
 			title: "Limit Simulation Steps",
 			description: "Limit simulations to at most 10<sup>5</sup> time steps."
 		},
+		"showFlowHint": {
+			category: "Flow",
+			default: true,
+			type: "boolean",
+			title: "Show Flow Hint (Manual Bending Only)",
+			description: "While dragging the start or end of a flow, show that right clicking lets it move sideways. Only for flows bent by hand, not when flows are routed automatically.",
+			image: {
+				on: "./graphics/showFlowHintOn.gif",
+				off: "./graphics/showFlowHintOff.gif"
+			}
+		},
 		"autoRouteFlows": {
 			category: "Flow",
 			default: false,

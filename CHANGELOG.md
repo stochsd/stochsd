@@ -19,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Keep only useful tool-buttons enabled.
 - Crash Recover Dialog on undo/redo crash.
 - Group Preferences into Categories.
-- While dragging the start or end of a flow, a hint in place of its cloud shows that right clicking lets it move sideways, by adding a bend or removing the one next to it. The start can now be bent too.
+- While dragging the start or end of a flow, a hint in place of its cloud shows that right clicking lets it move sideways, by adding a bend or removing the one next to it. The hint can be turned off in the preferences. The start can now be bent too.
 - Bends pulled back in line are removed.
 - Experimental preference to route flows automatically between stocks.
 

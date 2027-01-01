@@ -8,7 +8,7 @@ class FlowVisual extends BaseConnection {
 	/** @type {StockVisual} */
 	_end_attach;
 	/**
-	 * The start or end handle being dragged, whose cloud is hidden meanwhile, as the BendHint is in its place.
+	 * The start or end handle being dragged, whose cloud is hidden meanwhile if the BendHint is in its place.
 	 * Not a private field, as updateGraphics runs in the constructor before fields are set.
 	 * @type {Handle | null}
 	 */
@@ -530,13 +530,14 @@ class FlowVisual extends BaseConnection {
 	}
 
 	/**
-	 * Whether the cloud of an unattached start or end is hidden.
+	 * Whether the cloud of an unattached start or end is hidden: while it is dragged, as the BendHint is in its place.
+	 * With the hint turned off it is only hidden over a stock, to show that the end attaches there.
 	 * Not a private method, as updateGraphics runs in the constructor.
 	 * @param {Handle} handle - the start or end handle
 	 * @returns {boolean}
 	 */
 	_isCloudHidden(handle) {
-		return this._draggedHandle === handle;
+		return this._draggedHandle === handle && (Preferences.get("showFlowHint") || this.isDraggedOverStock(handle));
 	}
 
 	updateGraphics() {

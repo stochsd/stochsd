@@ -77,5 +77,38 @@
       "46.endHandle"
     ]
   },
+  "withoutHint": {
+    "points": [
+      "125,102",
+      "300,102"
+    ],
+    "endCloudVisible": true,
+    "hintVisible": false,
+    "selected": [
+      "46.endHandle"
+    ]
+  },
+  "withoutHintOverStock": {
+    "points": [
+      "125,102",
+      "400,102"
+    ],
+    "endCloudVisible": false,
+    "hintVisible": false,
+    "selected": [
+      "46.endHandle"
+    ]
+  },
+  "attachedWithoutHint": {
+    "points": [
+      "125,102",
+      "375,102"
+    ],
+    "endCloudVisible": false,
+    "hintVisible": false,
+    "selected": [
+      "46.endHandle"
+    ]
+  },
   "errors": []
 }

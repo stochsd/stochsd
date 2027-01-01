@@ -2,18 +2,26 @@
 /**
  * Shows, while the start or end of a flow is dragged, what right clicking lets the user do: a mouse with its left button
  * held and its right button clicking, and an arrow for where the end can then be moved. The arrow is drawn like a piece of
- * the flow. It splits to both sides when a bend is added, and goes straight on when the bend next to the end is removed.
- * The hint is where the cloud of the end is when it is not dragged, straight out from the flow.
+ * the flow, dashed as it is not there yet. It splits to both sides when a bend is added, and goes straight on when the
+ * bend next to the end is removed. The hint is where the cloud of the end is when it is not dragged, straight out from the flow.
+ * It can be turned off in the preferences.
  */
 class BendHint {
 	/** @type {SVGGElement | null} */
 	static #group = null;
 	/** How far out from the end the middle of the mouse icon is, past the cursor, which points down to the right */
 	static #mouseDistance = { right: 25, left: 17, down: 34, up: 20 };
-	/** Arrows drawn for going right, around their middle, and open at the back where the flow comes from */
-	static #arrowPaths = {
-		add: "M-9,-2.6 H-2.6 V-14 H-6.5 L0,-23 L6.5,-14 H2.6 V14 H6.5 L0,23 L-6.5,14 H-2.6 V2.6 H-9",
-		remove: "M-16,-2.6 H7 V-6.5 L16,0 L7,6.5 V2.6 H-16",
+	/**
+	 * The outlines of the arrows, drawn for going right, around their middle, and open at the back where the flow comes
+	 * from.
+	 * @type {{ add: Point[], remove: Point[] }}
+	 */
+	static #arrowOutlines = {
+		add: [
+			[-9, -2.6], [-2.6, -2.6], [-2.6, -13], [-6.5, -13], [0, -22], [6.5, -13], [2.6, -13],
+			[2.6, 13], [6.5, 13], [0, 22], [-6.5, 13], [-2.6, 13], [-2.6, 2.6], [-9, 2.6],
+		],
+		remove: [[-17, -2.6], [9, -2.6], [9, -6.5], [18, 0], [9, 6.5], [9, 2.6], [-17, 2.6]],
 	};
 
 	/**
@@ -23,19 +31,23 @@ class BendHint {
 	 */
 	static show(flow, handle, cursor) {
 		BendHint.hide();
+		if (!Preferences.get("showFlowHint")) {
+			return;
+		}
 		const action = flow.bendAction(handle, cursor);
 		// Over a stock there is no hint, which shows that the end attaches there when dropped
 		if (!action || flow.isDraggedOverStock(handle)) {
 			return;
 		}
-		const points = handle === flow.startHandle ? [...flow.path.points].reverse() : flow.path.points;
+		const isStart = handle === flow.startHandle;
+		const points = isStart ? [...flow.path.points].reverse() : flow.path.points;
 		const end = points[points.length - 1];
-		const out = BendHint.#direction(points[points.length - 2], end);
-		const isHorizontal = out === "right" || out === "left";
+		const isHorizontal = flow.path.segmentAxis(isStart ? 0 : points.length - 2) === "horizontal";
+		const out = BendHint.#direction(points[points.length - 2], end, isHorizontal);
 		const mouseDistance = BendHint.#mouseDistance[out];
 		// The arrow that goes straight on lies across the way out, so it is closer to the mouse than the one that splits
 		const arrowDistance = mouseDistance + (isHorizontal ? 18 : 21) + (action === "add" ? 4 : 0);
-		const arrowDirection = action === "add" ? out : BendHint.#direction(points[points.length - 3], points[points.length - 2]);
+		const arrowDirection = action === "add" ? out : BendHint.#direction(points[points.length - 3], points[points.length - 2], !isHorizontal);
 		BendHint.#group = SVG.append(SVG.handleLayer, SVG.group([
 			BendHint.#mouseIcon(BendHint.#outFrom(end, out, mouseDistance)),
 			BendHint.#arrow(action, BendHint.#outFrom(end, out, arrowDistance), arrowDirection, flow.color),
@@ -49,16 +61,17 @@ class BendHint {
 	}
 
 	/**
+	 * The way a segment goes. Its axis is given, as it has no length right after a bend is added.
 	 * @param {Point} from
 	 * @param {Point} to
+	 * @param {boolean} isHorizontal
 	 * @returns {"right" | "left" | "down" | "up"}
 	 */
-	static #direction([fromX, fromY], [toX, toY]) {
-		const [dx, dy] = [toX - fromX, toY - fromY];
-		if (Math.abs(dx) >= Math.abs(dy)) {
-			return dx >= 0 ? "right" : "left";
+	static #direction([fromX, fromY], [toX, toY], isHorizontal) {
+		if (isHorizontal) {
+			return toX >= fromX ? "right" : "left";
 		}
-		return dy >= 0 ? "down" : "up";
+		return toY >= fromY ? "down" : "up";
 	}
 
 	/**
@@ -118,10 +131,13 @@ class BendHint {
 	 */
 	static #arrow(action, [x, y], direction, color) {
 		const angle = { right: 0, down: 90, left: 180, up: 270 }[direction];
-		const path = SVG.path(BendHint.#arrowPaths[action], color, "white", "", { "stroke-width": "1.3", "stroke-linejoin": "round" });
-		const arrow = SVG.group([path], `translate(${x},${y}) rotate(${angle})`, "bend-hint-arrow");
+		const outline = BendHint.#arrowOutlines[action];
+		const inside = SVG.path(`M${outline.join(" L")}`, "none", "white", "");
+		// Each side is a line of its own, so that the dashes start anew at every corner
+		const sides = outline.slice(1).map((corner, index) => `M${outline[index]} L${corner}`);
+		const dashes = SVG.path(sides.join(" "), color, "none", "", { "stroke-width": "1.3", "stroke-dasharray": "4,1" });
+		const arrow = SVG.group([inside, dashes], `translate(${x},${y}) rotate(${angle})`, "bend-hint-arrow");
 		arrow.setAttribute("data-action", action);
-		arrow.setAttribute("data-direction", direction);
 		return arrow;
 	}
 }
