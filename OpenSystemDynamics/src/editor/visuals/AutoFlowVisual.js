@@ -375,6 +375,16 @@ class AutoFlowVisual extends FlowVisual {
 		return isStart ? route.reverse() : route;
 	}
 
+	/**
+	 * There is no BendHint in place of the cloud, so it is only hidden over a stock, to show that the end attaches there.
+	 * @param {Handle} handle - the start or end handle
+	 * @returns {boolean}
+	 */
+	_isCloudHidden(handle) {
+		// An end routed into a stock sits on its edge, where isDraggedOverStock would not find it
+		return this._draggedHandle === handle && (this.stockRoutedInto(handle) !== null || this.isDraggedOverStock(handle));
+	}
+
 	/** An automatic route has no bends added by hand, and none to remove */
 	bendAction(handle, position) {
 		return null;

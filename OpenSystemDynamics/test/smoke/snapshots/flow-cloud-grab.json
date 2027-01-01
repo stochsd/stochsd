@@ -4,7 +4,8 @@
       "125,102",
       "300,102"
     ],
-    "endCloudVisible": true,
+    "endCloudVisible": false,
+    "hintVisible": true,
     "selected": [
       "46",
       "46.endHandle"
@@ -16,6 +17,7 @@
       "400,102"
     ],
     "endCloudVisible": false,
+    "hintVisible": false,
     "selected": [
       "46",
       "46.endHandle"
@@ -26,7 +28,8 @@
       "125,102",
       "300,102"
     ],
-    "endCloudVisible": true,
+    "endCloudVisible": false,
+    "hintVisible": true,
     "selected": [
       "46",
       "46.endHandle"
@@ -38,6 +41,7 @@
       "300,102"
     ],
     "endCloudVisible": true,
+    "hintVisible": false,
     "selected": []
   },
   "cloudPressed": {
@@ -46,6 +50,7 @@
       "321,99"
     ],
     "endCloudVisible": true,
+    "hintVisible": false,
     "selected": [
       "46.endHandle"
     ]
@@ -55,7 +60,8 @@
       "125,81",
       "361,81"
     ],
-    "endCloudVisible": true,
+    "endCloudVisible": false,
+    "hintVisible": true,
     "selected": [
       "46.endHandle"
     ]
@@ -66,6 +72,7 @@
       "361,81"
     ],
     "endCloudVisible": true,
+    "hintVisible": false,
     "selected": [
       "46.endHandle"
     ]

@@ -6,7 +6,8 @@
     ],
     "valveIndex": 0,
     "hint": {
-      "sign": "+"
+      "action": "add",
+      "direction": "left"
     }
   },
   "belowTheStock": {
@@ -16,7 +17,8 @@
     ],
     "valveIndex": 0,
     "hint": {
-      "sign": "+"
+      "action": "add",
+      "direction": "left"
     }
   },
   "afterRightClick": {
@@ -27,7 +29,8 @@
     ],
     "valveIndex": 1,
     "hint": {
-      "sign": "+"
+      "action": "add",
+      "direction": "down"
     }
   },
   "nearTheBend": {
@@ -38,7 +41,8 @@
     ],
     "valveIndex": 1,
     "hint": {
-      "sign": "−"
+      "action": "remove",
+      "direction": "left"
     }
   },
   "afterRemovingTheBend": {
@@ -48,7 +52,8 @@
     ],
     "valveIndex": 0,
     "hint": {
-      "sign": "+"
+      "action": "add",
+      "direction": "left"
     }
   },
   "dropped": {

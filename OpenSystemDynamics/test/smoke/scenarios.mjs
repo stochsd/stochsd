@@ -410,8 +410,9 @@ export const scenarios = [
 		},
 	},
 	{
-		// While the end of a flow is dragged, a hint by the cursor shows what right clicking does: + adds a bend, and
-		// near the last bend − removes it. The hint goes away when the end is dropped.
+		// While the end of a flow is dragged, a hint in place of its cloud shows what right clicking does: an arrow that
+		// splits to both sides where it adds a bend, and near the last bend one that goes straight on, where it removes
+		// that bend. The hint goes away when the end is dropped.
 		name: "bend-hint",
 		async run(page) {
 			await page.run(`
@@ -432,7 +433,8 @@ export const scenarios = [
 				return {
 					points: Visuals.get(primitives("Flow")[0].id).getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
 					hint: hint ? {
-						sign: hint.querySelector(".bend-hint-sign").getAttribute("data-sign"),
+						action: hint.querySelector(".bend-hint-arrow").getAttribute("data-action"),
+						direction: hint.querySelector(".bend-hint-arrow").getAttribute("data-direction"),
 					} : null,
 				};
 			`);
@@ -482,7 +484,8 @@ export const scenarios = [
 					points: flow.getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
 					valveIndex: flow.valveIndex,
 					hint: hint ? {
-						sign: hint.querySelector(".bend-hint-sign").getAttribute("data-sign"),
+						action: hint.querySelector(".bend-hint-arrow").getAttribute("data-action"),
+						direction: hint.querySelector(".bend-hint-arrow").getAttribute("data-direction"),
 					} : null,
 				};
 			`);
@@ -518,7 +521,8 @@ export const scenarios = [
 		},
 	},
 	{
-		// The cloud of the end being dragged is hidden while over a stock, to show that it attaches there when dropped.
+		// The cloud of the end being dragged is hidden, as the bend hint is in its place. Over a stock the hint is hidden
+		// too, to show that the end attaches there when dropped.
 		// Pressing a cloud grabs the end it is on, which jumps to the mouse, rather than the whole flow.
 		name: "flow-cloud-grab",
 		async run(page) {
@@ -538,6 +542,7 @@ export const scenarios = [
 				return {
 					points: flow.getHandles().map(anchor => anchor.getPos().map(Math.round).join(",")),
 					endCloudVisible: flow.endCloud.visible,
+					hintVisible: document.querySelector("#svgplane .bend-hint") !== null,
 					selected: [...Visuals.all(), ...Visuals.handles()].filter(visual => visual.isSelected()).map(visual => visual.id).sort(),
 				};
 			`);
